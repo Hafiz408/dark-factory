@@ -2,8 +2,8 @@
 
 Platform: Claude Code on macOS, Linux and WSL. Form: a markdown plugin (one orchestrator
 skill, seven roles, five lenses, three tracks), one tested bash helper (`scripts/df`) and one
-guard hook. This file describes what the code does; `skills/dark-factory/SKILL.md`, `ship.md`
-and `resume.md` are the source of truth.
+guard hook. This file describes what the code does; `skills/dark-factory/SKILL.md`, `ship.md`,
+`signoff.md` and `resume.md` are the source of truth.
 
 ## 1. Purpose
 
@@ -72,13 +72,16 @@ intake -> refine -> plan -> preflight -> signoff -> build -> check -> ship -> me
   now); install the lint and type tools the project config declares, or say at sign-off that a
   check cannot run; baseline suite at `root_base_sha`; draft the repo profile (`e2e_cmd`, how to start
   the app); settle the merge target.
-- **signoff (the only gate).** One plain screen: goal, steps and which run side by side, what
-  it won't do, assumptions, approach and alternatives, check titles (never their content),
-  commands, starting point, estimate and cap, and the ending for the chosen ship mode. The
+- **signoff (the only gate).** One plain screen of at most 14 lines (`signoff.md`): what it
+  understood, will and won't do, the ending, estimate and cap, the auto-mode and `strict`
+  lines, the question. Steps (which run side by side), assumptions, approach and alternatives,
+  check titles (never their content), commands, profile and starting point go to
+  `signoff-details.md` in the run directory, named in one line. The
   user answers approve (optionally with `merge`, `no merge`, `local` or `branch`), amend (max 3) or abort.
   Nothing is asked after this except a permission stop. The step list comes from `df steps`
   (from the step files, in run order), so it cannot disagree with the plan. A profile with no
-  commands is one plain line, not a block. `df signoff` records the ending, pins the profile
+  commands is one plain line, not a block. Small work (`size: small`): the refiner also writes the one-step plan, so no planner is
+  spawned, and asks at most 3 questions. `df signoff` records the ending, pins the profile
   and commands, moves the steps in, validates and sets stage `build`.
 
 ## 3a. Orchestrator cost

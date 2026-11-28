@@ -41,6 +41,8 @@ Rules:
   absolute path to the project.
 - A scenario that can only be checked by driving a browser is `executable: no` (no portable
   read-only browser tool exists for a plugin agent, `docs/spikes.md` S5).
+- Never hard-code a past date: when the code may reject past dates, compute future dates from
+  today in `run:` (`python3 -c` with `datetime.date.today()`).
 - Mark `executable: no` honestly. Never write a scenario you cannot describe how to run.
 
 When rewriting one scenario you were told is invalid, change only that file.

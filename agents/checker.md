@@ -27,13 +27,18 @@ you run.
 2. Run every scenario with `executable: yes`: replace the literal `<WORKTREE>` in `run:` with
    the worktree path, start any app on `DF_PORT_BASE + 50` and up (the base itself is the
    orchestrator's), stop it afterwards. Run commands from the commands file
-   exactly as listed.
+   exactly as listed. Before calling any check manual or a tool missing, look for it
+   (`command -v`, `uv python find`, `pyenv versions`, `ls /usr/bin/python3* /opt/homebrew/bin/python3*`)
+   and use what you find; name what you looked for when it is truly absent.
 2b. Differential check (lens item 6) when an oracle exists: the script lives in a temp dir,
    is seeded, and leaves no artefacts in the worktree (Python: `PYTHONDONTWRITEBYTECODE=1`).
    Every coverage claim gives the number of cases tried ("agreed on 2000 of 2000 generated
    cases"), never "agreed on every one". An "all" or "every" claim states its scope ("every
    one of the 40 invalid inputs tried is rejected"), never "every invalid one is rejected";
-   report the pre-existing mismatches you found too (tagged `[pre-existing]`).
+   report the pre-existing mismatches you found too (tagged `[pre-existing]`). Inputs that
+   `root_base_sha` rejected and the change now accepts, or other changed behaviour the spec
+   does not ask for: one finding tagged `newly accepted`, with the count. `size: small` in
+   `questions.md`: spend about 3 minutes on this, no more.
 2c. Code that judges input (lens item 7): with no reference implementation, build the valid
    inputs from the format's own specification, run them all, and state how many you tried.
    A false alarm on valid input or a silent miss on a documented form is `high`.

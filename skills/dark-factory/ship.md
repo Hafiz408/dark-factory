@@ -18,7 +18,8 @@ Write `{RD}/report.md`, plain words first:
 - `## How it was checked`: hidden checks passed (x of y, manual ones listed), tests added and
   the full suite result, the full app tests result (or `e2e: not configured`, never described
   as a pass), check rounds used, any differential check with its number of cases tried.
-- `## Anything left`: open low findings (the "what to delete" list), assumptions taken,
+- `## Anything left` (re-run each leftover finding's evidence at the final commit first; drop
+  what no longer reproduces): open low findings (the "what to delete" list), assumptions taken,
   failures that were already there before the run, manual checks for the user, technical
   leftovers, and (added after the retro) its plugin proposals from `proposals-new.md`.
 - `## Technical changes`: modules touched, new dependencies, schema, config, migrations.
@@ -79,23 +80,26 @@ prints one `land:` line, the metrics line and the report path. Exit codes:
 pushed or merged; it refuses when `ship_mode`, `ship_base` or `base_ref` changed since
 sign-off. Never push by hand, never force, never `--admin`, never merge red.
 The metrics line is the only source of time, agents and tokens. Never compute, round or
-estimate these numbers yourself. Then print `[df <id>] <the land line>` as the last line
-before the final note.
+estimate these numbers yourself. Then echo the `milestone:` line land printed (never the
+`land:` line) as the last line before the final note.
 
 ## 6. Final note (plain words, at most 10 lines, for every reader)
 
-In order:
+No internal words (land, step-check, gate, sha, lane, round, agent ids). In order:
 - First, when they apply: the NOT FIXED sentence (the problem is still there, what a person
   must decide), or a red post-merge test.
 - What changed: plain bullets, user-visible behaviour only.
-- Where it is now: merged into `<target>` (PR link) with "Say `revert` to undo it", or local
-  with "Say `undo` to move `<target>` back"; or the PR link; or the branch and working copy.
+- Where it is now, from land's `milestone:` line: merged into `<target>` (PR link) with "Say
+  `revert` to undo it", or local with "Say `undo` to move `<target>` back"; or the PR link; or
+  the branch and working copy.
 - How it was checked, one line: "<n> checks passed, tests <before>→<after>, re-tested after
-  merge" (drop the last part when not merged). Any "all" or "every" claim states its scope
-  ("of 500 generated cases"), and problems found that were already there are named.
-- Copy "at least ..." or "unknown" for tokens exactly as the metrics line says it.
-- Time, agents and "agent tokens, excluding this conversation" from the metrics line, against
-  the estimate.
+  merge" (drop the last part when not merged). A check that could not run: "<n> passed, <m>
+  could not run here (<why>), none failed". Any "all" or "every" claim states its scope ("of
+  500 generated cases"), and problems found that were already there are named. A `newly
+  accepted` finding left: "<count> inputs that were refused before are now accepted" (never
+  "still rejected").
+- Time, agents (only how many helpers) from the metrics line, against the estimate. Tokens
+  ("agent tokens, excluding this conversation", "at least ..." or "unknown") stay in the report.
 - A leftover only when the user must act on it.
 - `Full report: <the report path land printed>`.
 Plugin proposals and technical leftovers go only in the report, never in the note.

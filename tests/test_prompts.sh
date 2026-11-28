@@ -138,7 +138,7 @@ sed -n '/^## Quickstart/,/^## How it works/p' "$ROOT/README.md" | grep -qi "esti
 
 # v0.3 orchestrator: SKILL.md (loaded every run) plus side files read only when needed
 D="$ROOT/skills/dark-factory"
-S="$D/SKILL.md"; RS="$D/resume.md"; SH="$D/ship.md"; WV="$D/wave.md"; E2="$D/e2e.md"; ALL="$S $RS $SH $WV $E2"
+S="$D/SKILL.md"; RS="$D/resume.md"; SH="$D/ship.md"; WV="$D/wave.md"; E2="$D/e2e.md"; SF="$D/signoff.md"; ALL="$S $RS $SH $WV $E2 $SF"
 assert_ok "SKILL.md exists" test -f "$S"
 assert_ok "resume.md exists" test -f "$RS"
 assert_ok "ship.md exists" test -f "$SH"
@@ -193,7 +193,7 @@ grep -q "max_review_rounds" "$S" && ok "SKILL.md: fix rounds capped" || bad "SKI
 grep -q "{DF} pause <id>" "$S" && grep -q "PAUSED: <what is open>" "$S" && ok "SKILL.md: pausing goes through df pause" || bad "SKILL.md: pausing goes through df pause"
 grep -q "lessons" "$S" && ok "SKILL.md: lessons reach the roles" || bad "SKILL.md: lessons reach the roles"
 # sign-off
-SO=$(sed -n '/^### signoff/,/^## Build/p' "$S")
+SO=$(sed -n '/^### signoff/,/^## Build/p' "$S"; cat "$SF")
 echo "$SO" | grep -q "{DF} steps <id>" && echo "$SO" | grep -q "exactly as .{DF} steps. printed" && echo "$SO" | grep -q "cap:" && ok "sign-off: estimate and cap" || bad "sign-off: estimate and cap"
 echo "$SO" | grep -q "not a promise" && ok "sign-off: estimate carries its disclaimer" || bad "sign-off: estimate carries its disclaimer"
 echo "$SO" | grep -q "ship_mode" && echo "$SO" | grep -q "no merge" && echo "$SO" | grep -q '`local`' && ok "sign-off: ship mode chosen here (default merge)" || bad "sign-off: ship mode chosen here (default merge)"
@@ -251,7 +251,7 @@ grep -q "requires-python" "$B" && grep -q "importorskip" "$B" && grep -q "litera
 grep -q "changelog" "$B" && grep -q "issue" "$B" && grep -q "neighbouring entries" "$B" && ok "builder: changelog names the real symbol and the issue" || bad "builder: changelog names the real symbol and the issue"
 grep -q "draft \`{RD}/spec.md\`" "$S" && grep -q "the draft is the spec, no resume" "$S" && grep -q "an \`ok\` needs no second pass" "$RF" && ok "refine: all defaults accepted skips the refiner resume" || bad "refine: all defaults accepted skips the refiner resume"
 grep -q "pass \`model: sonnet\` on every track" "$S" && grep -q "payments, secrets, data deletion" "$S" && grep -q "200 source files" "$S" && ok "plan: planner on sonnet unless risky or large" || bad "plan: planner on sonnet unless risky or large"
-echo "$SO" | grep -q "at most 12 lines, no YAML" && echo "$SO" | grep -q "Details" && ok "sign-off: short plain first block, then Details" || bad "sign-off: short plain first block, then Details"
+echo "$SO" | grep -q "at most 14 lines, plain words, no YAML" && echo "$SO" | grep -q "Details" && ok "sign-off: short plain first block, then Details" || bad "sign-off: short plain first block, then Details"
 a=$(echo "$SO" | grep -n "The ending" | head -1 | cut -d: -f1); d=$(echo "$SO" | grep -n "Details" | head -1 | cut -d: -f1); p=$(echo "$SO" | grep -n "verbatim" | head -1 | cut -d: -f1)
 [ -n "$a" ] && [ -n "$d" ] && [ -n "$p" ] && [ "$a" -lt "$d" ] && [ "$d" -lt "$p" ] && ok "sign-off: ending before Details, profile inside Details" || bad "sign-off: ending before Details, profile inside Details"
 grep -q "agent tokens, excluding this conversation" "$SH" && grep -q "agent tokens, excluding this conversation" "$ROOT/scripts/df" && ok "final note: agent tokens labelled" || bad "final note: agent tokens labelled"
@@ -289,7 +289,7 @@ echo "$SO" | grep -q "safety limit well above the estimate" && ok "sign-off: the
 for sec in "^## Build" "^## Check"; do
   sed -n "/$sec/,/^## /p" "$S" | grep -q "No assistant text accompanies a spawn" && ok "SKILL.md: no commentary beside a spawn in ${sec#^## }" || bad "SKILL.md: no commentary beside a spawn in ${sec#^## }"
 done
-grep -q "repeat each .milestone:. line df prints" "$S" && grep -q 'milestone: \[df' "$ROOT/scripts/df" && ok "milestone lines come from df, repeated word for word" || bad "milestone lines come from df, repeated word for word"
+grep -q "echo every .milestone:. line any df" "$S" && grep -q 'milestone: \[df' "$ROOT/scripts/df" && ok "milestone lines come from df, repeated word for word" || bad "milestone lines come from df, repeated word for word"
 grep -q "whose .title. is the plain reason" "$S" && grep -q "fixing: " "$ROOT/scripts/df" && grep -q "building step 1 of" "$ROOT/scripts/df" && grep -q "final check, round" "$ROOT/scripts/df" && ok "progress lines: step 1, each check round, each fix step with its reason" || bad "progress lines: step 1, each check round, each fix step with its reason"
 grep -q "attempt 2 or more" "$SH" && grep -q "check fix round alone does not run it" "$SH" && grep -q "attempt 2 or more" "$ROOT/agents/retro.md" && ok "retro: only after a pause or a retried step" || bad "retro: only after a pause or a retried step"
 grep -q "timeout: 600000" "$S" && grep -q "timeout: 600000" "$SH" && ok "long df calls run with a 10-minute tool timeout" || bad "long df calls run with a 10-minute tool timeout"
@@ -302,7 +302,7 @@ done
 grep -q "{DF} accept <id>" "$ROOT/skills/dark-factory/resume.md" && ok "resume: accept only on the user's yes" || bad "resume: accept only on the user's yes"
 grep -q "Never call an \`advisor\` tool" "$ROOT/skills/dark-factory/rules.md" && ok "rules: no advisor calls" || bad "rules: no advisor calls"
 grep -q "contrived" "$ROOT/lenses/check.md" && ok "check lens: contrived layouts are low" || bad "check lens: contrived layouts are low"
-grep -q "answer \`strict\` to stop" "$ROOT/skills/dark-factory/SKILL.md" && grep -q "WITH KNOWN PROBLEMS" "$ROOT/skills/dark-factory/ship.md" && ok "sign-off offers strict; known problems lead the note" || bad "sign-off offers strict; known problems lead the note"
+echo "$SO" | grep -q "answer" && echo "$SO" | grep -q "strict. to stop" && grep -q "WITH KNOWN PROBLEMS" "$ROOT/skills/dark-factory/ship.md" && ok "sign-off offers strict; known problems lead the note" || bad "sign-off offers strict; known problems lead the note"
 # hands-off design (2026-11-27): permission mode, denials, take over, revert a failed fix, PRD gaps
 echo "$SO" | grep -q "{DF} mode" && echo "$SO" | grep -q "Shift+Tab until it says auto" && echo "$SO" | grep -q "bypassPermissions" && ok "sign-off: says to switch to auto mode unless it is on" || bad "sign-off: says to switch to auto mode unless it is on"
 grep -q "Permission for this tool use was denied" "$S" && grep -q "requires approval" "$S" && grep -q "auto mode" "$S" && grep -q "Never work around a block" "$S" && ok "SKILL.md: current denial wording, never works around a block" || bad "SKILL.md: current denial wording, never works around a block"
@@ -314,3 +314,15 @@ grep -q "concurrent" "$ROOT/agents/qa-author.md" && grep -q "partial failure" "$
 grep -q "data integrity" "$ROOT/agents/planner.md" && ok "planner: data integrity is never left out" || bad "planner: data integrity is never left out"
 grep -q "auto mode" "$ROOT/README.md" && grep -qi "usage limit" "$ROOT/README.md" && ok "README: auto mode and usage limits" || bad "README: auto mode and usage limits"
 finish
+
+# v0.3.1 round 1: evaluator findings
+echo "$SO" | grep -q "signoff-details.md" && echo "$SO" | grep -q "Approving confirms how I start and test the project" && ! echo "$SO" | grep -q "drafted, please confirm" && ok "sign-off: details go to a file; approval confirms start and test" || bad "sign-off: details go to a file; approval confirms start and test"
+grep -q "could not run here (<why>), none failed" "$SH" && grep -q "never the" "$SH" && grep -q "only how many helpers" "$SH" && ok "final note: could-not-run wording, milestone not land line, helper count only" || bad "final note: could-not-run wording, milestone not land line, helper count only"
+grep -q "re-run each leftover finding's evidence at the final commit" "$SH" && grep -q '"still rejected"' "$SH" && ok "report: leftovers re-checked; newly accepted inputs stated with a count" || bad "report: leftovers re-checked; newly accepted inputs stated with a count"
+grep -q "newly accepted" "$ROOT/agents/checker.md" && grep -q "newly accepted" "$S" && grep -q "one fix step even when low" "$S" && ok "differential: newly accepted inputs get one fix" || bad "differential: newly accepted inputs get one fix"
+grep -q "uv python find" "$ROOT/agents/checker.md" && grep -q "about 3 minutes" "$ROOT/agents/checker.md" && ok "checker: looks for tools before manual; time-boxed on small work" || bad "checker: looks for tools before manual; time-boxed on small work"
+grep -q "must add up" "$ROOT/agents/refiner.md" && grep -q "best effort with a clear" "$ROOT/agents/refiner.md" && grep -q "never a refusal" "$ROOT/agents/refiner.md" && ok "refiner: defaults never narrow; speed limits are best effort" || bad "refiner: defaults never narrow; speed limits are best effort"
+grep -q "size: small" "$ROOT/agents/refiner.md" && grep -q "At most 3 questions" "$ROOT/agents/refiner.md" && grep -q "plan: written" "$ROOT/agents/refiner.md" && grep -q "plan: written" "$S" && grep -q "no planner, spawn" "$S" && ok "small work: refiner writes the one-step plan, at most 3 questions" || bad "small work: refiner writes the one-step plan, at most 3 questions"
+grep -q "README a beginner can follow" "$ROOT/agents/refiner.md" && ok "refiner: a user-facing tool gets a beginner README criterion" || bad "refiner: a user-facing tool gets a beginner README criterion"
+grep -q "Never hard-code a past date" "$ROOT/agents/qa-author.md" && ok "qa-author: dates derived from today" || bad "qa-author: dates derived from today"
+grep -q "unmocked" "$ROOT/agents/builder.md" && ok "builder: one real test per user-facing command" || bad "builder: one real test per user-facing command"

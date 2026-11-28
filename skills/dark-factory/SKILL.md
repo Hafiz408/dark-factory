@@ -62,8 +62,8 @@ holds the command for approval, which stalls an unattended run.
 
 Plain words in everything the user sees (they may not be technical): say step, check, working
 copy, full app tests, never chunk, lens, worktree, e2e or gate. Between sign-off and the final
-note write only milestone lines `[df <id>] <plain event>`: repeat each `milestone:` line df prints,
-word for word, plus one for a pause, a stuck step, a PASS you set yourself, and the end. Nothing
+note write only milestone lines `[df <id>] <plain event>`: echo every `milestone:` line any df
+command prints, word for word, as soon as it prints (never skip or merge one), plus one for a pause, a stuck step, a PASS you set yourself, and the end. Nothing
 else ("Step 1 is being built now."), before, between or after tool calls, except a stop that
 needs the user; while waiting on a spawn, only the latest milestone line.
 
@@ -108,11 +108,12 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    `feature` otherwise (a request worded "broken" for behaviour that never existed). Set
    `track` and load `{PLUGIN}/tracks/<track>.md`.
 2. Spawn one `refiner` with `input.md`, the track file, the lens files
-   `{PLUGIN}/lenses/requirements.md`, `codebase-fit.md`, `risk.md`, the repo, lessons, outputs
-   `{RD}/questions.md` and a draft `{RD}/spec.md` (all defaults). Store its id: `{DF} conf-set {RD}/run.conf refiner_agent <id>`.
+   `{PLUGIN}/lenses/requirements.md`, `codebase-fit.md`, `risk.md`, `{PLUGIN}/agents/planner.md`,
+   the repo, lessons, outputs `{RD}/questions.md`, a draft `{RD}/spec.md` (all defaults) and, for
+   small work, `{RD}/plan.md` and `{RD}/chunks-draft/`. Store its id: `{DF} conf-set {RD}/run.conf refiner_agent <id>`.
 3. If its `track` differs from yours or `confidence` is below 0.7, add a question about it.
    `mixed: yes`: ask whether to do the parts as separate runs (queue the rest).
-4. Show the questions (at most 8, each with its default). Wait. Append the answers to
+4. Show the questions (at most 8; at most 3 when `size: small`; each with its default). Wait. Append the answers to
    `questions.md`. All defaults (`ok`): the draft is the spec, no resume. Else resume the
    refiner (SendMessage): "The answers are in questions.md. Write `{RD}/spec.md`." Every
    accepted answer is a `(from Qn)` criterion in the spec, unnarrowed (`agents/refiner.md`).
@@ -125,7 +126,9 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    (spec, track file, repo, detected env, lessons, run dir; pass `model: sonnet` on every track,
    `model: opus` only when the spec touches auth, payments, secrets, data deletion or
    migrations, or the repo has more than about 200 source files) and `qa-author` (spec, track
-   file, profile run text, output `{RD}/scenarios/`).
+   file, profile run text, output `{RD}/scenarios/`). `plan: written` in `questions.md` (small
+   work; the refiner's resume resets it when an answer changes the design): no planner, spawn
+   `qa-author` alone; it still writes the hidden checks from the spec only.
 2. Planner `BLOCKED`: `Recommend abort: <reason>` at sign-off. Scenarios with `executable: no`
    are listed at sign-off as manual checks.
 
@@ -153,35 +156,7 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    `branch` (repo rules beat the default; merging then needs the answer `merge`).
 
 ### signoff (the only gate)
-`{DF} steps <id>` prints the steps in the order they will run (from the step files, which
-run side by side), the estimate and the `cap:` line, and logs both. Show one screen in plain
-words. First block, at most 12 lines, no YAML, file names or tool names:
-- What I understood (the goal; a bug fix, a new feature or a new app: answer `bugfix`,
-  `feature` or `build` to change it), what I will do, what I will not do.
-- The ending and why (by whether `git remote get-url origin` and `gh auth status` exit 0,
-  never by the URL's look). `merge` with both: "When everything passes I will open a PR into
-  `<target>`, merge it once its checks pass, test again after the merge and tidy up." `local`,
-  or `merge` without both: "I will merge it into `<target>` on this computer if your folder is
-  clean and on `<target>`; otherwise I leave it on `<branch>`." `pr`: "I will open a PR and
-  leave the merge to you" (without both: as `branch`). `branch`: "I will leave it on
-  `<branch>`; nothing is pushed or merged." Quote a repo rule that set it in one line.
-  Other answers: `merge`, `no merge` (stop at the PR), `local`, `branch`. Then: "If only minor
-  problems are left after the last check, I finish and list them; answer `strict` to stop."
-  Unless `{DF} mode` prints `auto`, `bypassPermissions` or `unknown`: "You will be asked for
-  permission while I work. To walk away, switch to auto mode first (Shift+Tab until it says auto)."
-- The estimate line, "This is a rough range, not a promise.", the `cap:` line: "This is a
-  safety limit well above the estimate; I stop and ask only if the run goes past it."
-  `Recommend abort: <reason>` if any. Then the question, then `Details`:
-- The step list exactly as `{DF} steps` printed it; hidden checks: number and titles only
-  (never steps); manual checks. Assumptions with sources. How: `plan.md`'s Approach,
-  Alternatives considered and Trade-offs, at most ten lines.
-- Commands I will run (`env.commands`), new dependencies, and `{PROFILE}` verbatim on every run
-  ("drafted, please confirm" when written this run). Nothing in it has run yet. A profile with
-  no commands (a new or empty project): one plain line instead, "There is no app to start yet,
-  so no full app tests will run."
-- Starting point: `base_ref` at the short `root_base_sha`, on branch `<branch>`; to change it,
-  abort and start again. Uncommitted files left out. Unmet needs. Estimate caveats: retries
-  are unknown in advance, your plan usage is unseen, it improves after a few runs here.
+Read `{PLUGIN}/skills/dark-factory/signoff.md`: write the details file, then show its screen.
 Ask: approve, amend `<what>` (re-run only the affected stages; at most 3 amends), or abort; the
 ship words may come with approve. On approve: `{DF} signoff <id> <word> [<target>]` with the
 word given or the default, adding `strict` if said (it records `ship_mode`, `no merge` as `pr`, the target if asked,
@@ -266,7 +241,9 @@ No assistant text accompanies a spawn here either: progress is only the `milesto
    the expected behaviour in your words, symptoms only; nothing else, no new docs unless a
    finding is about them; `builder_agent` = the owner's). Run fix steps as steps in `{WT}`,
    resuming the owning builder. A finding that survived a fix round, or that a fix caused: "Done
-   when" first undoes that fix (`git revert --no-commit <its commit>`), then solves it simply. Then the next round.
+   when" first undoes that fix (`git revert --no-commit <its commit>`), then solves it simply. A `newly accepted` finding (inputs or behaviour that changed versus
+   `root_base_sha`) gets one fix step even when low; left after it, the report and final note
+   give its count plainly. Then the next round.
 
 ## Pausing
 
