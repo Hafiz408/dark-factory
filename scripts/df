@@ -904,7 +904,17 @@ cmd_step_end() { # df step-end <run-id> <step-id> <lane> <agent-id> <tokens> <sp
   fm_set "$st" status PASS
   for f in "$rd"/chunks/*.md; do all=$((all + 1)); [ "$(fm_get "$f" status)" != PASS ] || passed=$((passed + 1)); done
   echo "step-end: PASS step $2 on attempt $a ($passed of $all steps done)$note"
-  echo "milestone: [df $1] step $passed of $all done"
+  step_done "$rd"
+}
+step_done() { # step_done <run-dir>: the step-done milestone, printed wherever a step becomes PASS
+  local f all=0 passed=0
+  for f in "$1"/chunks/*.md; do all=$((all + 1)); [ "$(fm_get "$f" status)" != PASS ] || passed=$((passed + 1)); done
+  echo "milestone: [df $(basename "$1")] step $passed of $all done"
+}
+cmd_fm_set() { # df fm-set <file> <key> <value>: a step set PASS by hand (after a security review) prints its milestone too
+  fm_set "$@"
+  [ "$2:$3" = status:PASS ] && [ "$(basename "$(dirname "$1")")" = chunks ] || return 0
+  step_done "$(cd "$(dirname "$1")/.." && pwd)"
 }
 
 e2e_configured() { [ -f "$(state_root)/profile.md" ] && [ -n "$(fm_get "$(state_root)/profile.md" e2e_cmd)" ]; }
@@ -1481,6 +1491,7 @@ $(known_problems "$rd" "$ar")"
       *) line="$line (WITH KNOWN PROBLEMS)";; esac
     echo "land: $line"; printf '%s\n' "$kp"
   else echo "land: $line"; fi
+  echo "milestone: [df $id] $(printf '%s\n' "$line" | sed 's/^done: //; s/ and verified/ and re-tested after the merge/; s/ WITH KNOWN PROBLEMS/ with known minor problems (listed in the report)/; s/ (panel\/postmerge.log)//')"
   echo "$m"; echo "report: $rp"
   return "$3"
 }
@@ -1702,7 +1713,7 @@ case "$cmd" in
   conf-get) conf_get "$@";;
   conf-set) conf_set "$@";;
   fm-get) fm_get "$@";;
-  fm-set) fm_set "$@";;
+  fm-set) cmd_fm_set "$@";;
   write) atomic "$@";;
   *) die "usage: df {start|validate|profile-pin|verdict|gate|lock|snapshot|check-diff|canary-scan|srchash|redcheck|commit|scrub|status|list|clean|fixed|finish|ship|merge|local-merge|postmerge|revert-pr|sweep|lessons-set|metrics|state-hash|rundir-hash|spawn-log|pre|post|signoff|steps|step-start|step-end|check-start|check-end|check-gate|land|bump|estimate|budget|pause|unpause|mode|wave|sub-add|sub-join|sub-drop|run-dir|conf-get|conf-set|fm-get|fm-set|write}";;
 esac

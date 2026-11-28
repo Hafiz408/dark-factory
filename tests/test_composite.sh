@@ -85,6 +85,9 @@ assert_eq "1:1" "$(grep -c '' "$rd/spawns.tsv"):$("$DF" conf-get "$C" lane1_step
 "$DF" fm-set "$S" status running; "$DF" fm-set "$S" risk high
 assert_eq "7" "$(run step-end "$id" 01 1 agentA 1200 resume "Fix add")" "step_end_risk_high: exit 7"
 assert_eq "running" "$("$DF" fm-get "$S" status)" "a risk: high step is not marked PASS yet"
+assert_contains "milestone: [df $id] step 1 of 1 done" "$("$DF" fm-set "$S" status PASS)" "fm-set status PASS on a step prints the step-done milestone"
+assert_eq "" "$("$DF" fm-set "$S" risk high)" "fm-set of another key prints nothing"
+"$DF" fm-set "$S" status running
 "$DF" fm-set "$S" risk normal
 # leak
 printf 'saw DFC-abc12345\nVERDICT: PASS - ok\n' > "$rd/panel/01-a2-builder.md"; printf 'canary: DFC-abc12345\n' > "$rd/scenarios/S1.md"

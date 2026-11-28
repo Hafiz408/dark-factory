@@ -37,6 +37,7 @@ A=$(newrun "$C" merge); AB=$(df "$C" conf-get "$SC/$A/run.conf" branch)
 assert_eq "0" "$(land "$C" "$DF" land "$A" s1 "Add c")" "land_merge_green: exit 0"
 assert_contains "land: done: merged and verified: https://example.test/pr/" "$(cat "$T/out")" "land_merge_green: one plain line"
 assert_contains "time:" "$(cat "$T/out")" "land prints the metrics line"
+assert_contains "milestone: [df $A] merged and re-tested after the merge: https://example.test/pr/" "$(cat "$T/out")" "land prints a plain milestone line"
 assert_fail "land_merge_green: run dir cleaned" test -d "$SC/$A"
 assert_ok "land_merge_green: report archived with time and agents" grep -q "^## Time and agents" "$SC/reports/$A/report.md"
 assert_ok "land_merge_green: report has the post-merge result" grep -q "passed again after the merge" "$SC/reports/$A/report.md"
@@ -72,6 +73,7 @@ assert_ok "land_postmerge_red: in the report" grep -q "FAILED after the merge" "
 P=$(newrun "$C" pr)
 assert_eq "0" "$(land "$C" "$DF" land "$P" s1 "Add c")" "land_pr: exit 0"
 assert_contains "land: done: PR open: https://example.test/pr/" "$(cat "$T/out")" "land_pr: PR open"
+assert_contains "milestone: [df $P] PR open: https://example.test/pr/" "$(cat "$T/out")" "land_pr: plain milestone line"
 Q=$(newrun "$C" branch); QB=$(df "$C" conf-get "$SC/$Q/run.conf" branch)
 assert_eq "0" "$(land "$C" "$DF" land "$Q" s1 "Add c")" "land_branch: exit 0"
 assert_fail "land_branch: nothing pushed" git -C "$ORIGIN" rev-parse -q --verify "refs/heads/$QB"
