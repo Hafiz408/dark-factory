@@ -251,7 +251,7 @@ grep -q "requires-python" "$B" && grep -q "importorskip" "$B" && grep -q "litera
 grep -q "changelog" "$B" && grep -q "issue" "$B" && grep -q "neighbouring entries" "$B" && ok "builder: changelog names the real symbol and the issue" || bad "builder: changelog names the real symbol and the issue"
 grep -q "draft \`{RD}/spec.md\`" "$S" && grep -q "the draft is the spec, no resume" "$S" && grep -q "an \`ok\` needs no second pass" "$RF" && ok "refine: all defaults accepted skips the refiner resume" || bad "refine: all defaults accepted skips the refiner resume"
 grep -q "pass \`model: sonnet\` on every track" "$S" && grep -q "payments, secrets, data deletion" "$S" && grep -q "200 source files" "$S" && ok "plan: planner on sonnet unless risky or large" || bad "plan: planner on sonnet unless risky or large"
-echo "$SO" | grep -q "at most 14 lines, plain words, no YAML" && echo "$SO" | grep -q "Details" && ok "sign-off: short plain first block, then Details" || bad "sign-off: short plain first block, then Details"
+echo "$SO" | grep -q "at most 15 lines, plain words, no YAML" && echo "$SO" | grep -q "Details" && ok "sign-off: short plain first block, then Details" || bad "sign-off: short plain first block, then Details"
 a=$(echo "$SO" | grep -n "The ending" | head -1 | cut -d: -f1); d=$(echo "$SO" | grep -n "Details" | head -1 | cut -d: -f1); p=$(echo "$SO" | grep -n "verbatim" | head -1 | cut -d: -f1)
 [ -n "$a" ] && [ -n "$d" ] && [ -n "$p" ] && [ "$a" -lt "$d" ] && [ "$d" -lt "$p" ] && ok "sign-off: ending before Details, profile inside Details" || bad "sign-off: ending before Details, profile inside Details"
 grep -q "agent tokens, excluding this conversation" "$SH" && grep -q "agent tokens, excluding this conversation" "$ROOT/scripts/df" && ok "final note: agent tokens labelled" || bad "final note: agent tokens labelled"
@@ -313,6 +313,7 @@ grep -q "input.md" "$K" && grep -q "narrows .input.md." "$C" && sed -n '/^## Che
 grep -q "concurrent" "$ROOT/agents/qa-author.md" && grep -q "partial failure" "$C" && ok "qa-author and check lens: concurrent writers and partial failure" || bad "qa-author and check lens: concurrent writers and partial failure"
 grep -q "data integrity" "$ROOT/agents/planner.md" && ok "planner: data integrity is never left out" || bad "planner: data integrity is never left out"
 grep -q "auto mode" "$ROOT/README.md" && grep -qi "usage limit" "$ROOT/README.md" && ok "README: auto mode and usage limits" || bad "README: auto mode and usage limits"
+grep -q "I wrote new commands to start and test" "$ROOT/skills/dark-factory/signoff.md" && grep -q "drafted this run, please confirm" "$ROOT/skills/dark-factory/signoff.md" && ok "sign-off: new commands are shown for consent" || bad "sign-off: new commands are shown for consent"
 finish
 
 # v0.3.1 round 1: evaluator findings

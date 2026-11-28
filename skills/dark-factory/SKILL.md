@@ -157,7 +157,8 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
 
 ### signoff (the only gate)
 Read `{PLUGIN}/skills/dark-factory/signoff.md`: write the details file, then show its screen.
-Ask: approve, amend `<what>` (re-run only the affected stages; at most 3 amends), or abort; the
+Ask: approve, amend `<what>` (re-run only the affected stages, resuming the refiner when it wrote
+the plan; at most 3 amends), or abort; the
 ship words may come with approve. On approve: `{DF} signoff <id> <word> [<target>]` with the
 word given or the default, adding `strict` if said (it records `ship_mode`, `no merge` as `pr`, the target if asked,
 the approval, pins the profile, moves the steps in, validates and sets stage `build`). This is

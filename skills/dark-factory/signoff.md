@@ -3,7 +3,7 @@
 `{DF} steps <id>` prints the steps in the order they will run (from the step files, which
 run side by side), the estimate and the `cap:` line, and logs both.
 
-## The screen: at most 14 lines, plain words, no YAML, commands, file or tool names
+## The screen: at most 15 lines, plain words, no YAML, file or tool names (commands only as below)
 
 In this order:
 - What I understood (the goal; a bug fix, a new feature or a new app: answer `bugfix`,
@@ -22,6 +22,8 @@ In this order:
   permission while I work. To walk away, switch to auto mode first (Shift+Tab until it says auto)."
 - "If only minor problems are left after the last check, I finish and list them; answer
   `strict` to stop."
+- When `{PROFILE}` was written this run and holds commands: "I wrote new commands to start and test
+  your app, not yet run: `<start_cmd>`, `<e2e_cmd>`. Please check them." (only those it holds)
 - `Recommend abort: <reason>` if any; the base may be out of date (`could not fetch`).
 - "Details (commands, starting point, checks, trade-offs): `{RD}/signoff-details.md`.
   Approving confirms how I start and test the project."
@@ -34,7 +36,8 @@ In this order:
   (never steps); manual checks. Assumptions with sources. How: `plan.md`'s Approach,
   Alternatives considered and Trade-offs, at most ten lines.
 - Commands I will run (`env.commands`), new dependencies, and `{PROFILE}` verbatim on every run
-  (how I start, stop and test the app). Nothing in it has run yet.
+  (how I start, stop and test the app), marked "drafted this run, please confirm" when it was
+  written this run. Nothing in it has run yet.
   A profile with no commands (a new or empty project): one plain line instead, "There is no app to start yet, so no full
   app tests will run."
 - Starting point: `base_ref` at the short `root_base_sha`, on branch `<branch>`; to change it,
