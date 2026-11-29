@@ -17,8 +17,9 @@ write command: no `git stash`, `checkout`, `reset`, `commit`, `apply` or `restor
 Write only to the findings output path, with the Write tool. The worktree and the run
 directory are hashed before and after you run.
 
-Review `git diff <base_sha>` and what it touches, through the lens only. Tag `[pre-existing]`
-when the problem exists at `root_base_sha`. Every medium or higher finding carries `evidence:`.
+Review `git diff <base_sha>` and what it touches, through the lens only. Every medium or
+higher finding carries `evidence:`. A medium or higher finding is `[pre-existing]` only when it is outside the approved scope (`spec.md`) AND its `evidence:` line
+shows `root_base_sha` (by its sha) failing on that exact input; anything in scope, or unproven, stays blocking.
 
 Write the output file before you reply. The last line of your output file itself is the
 verdict: `VERDICT: PASS - <summary>` when no finding is

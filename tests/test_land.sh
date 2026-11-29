@@ -195,6 +195,7 @@ gate_() { local rc=0; df "$C" check-gate "$1" >"$T/out" 2>&1 || rc=$?; echo "$rc
 F=$(newround merge medium)
 assert_eq "0" "$(gate_ "$F")" "minor_ok_passes"
 assert_contains "WITH KNOWN PROBLEMS" "$(cat "$T/out")" "minor_ok_passes: says so"
+assert_contains "final check passed with known problems" "$(grep '^milestone:' "$T/out")" "check_end_milestone_by_severity: medium is not called minor"
 G=$(newround "merge strict" medium); assert_eq "3" "$(gate_ "$G")" "strict_still_stops"
 H=$(newround merge high); assert_eq "3" "$(gate_ "$H")" "high_still_stops"
 I=$(newround merge medium); printf -- '- severity: high\n  source: e2e\n  where: app\n  evidence: e2e t1 fails\n' >> "$SC/$I/panel/check-r1.md"

@@ -23,9 +23,9 @@ you run.
 
 1. Review: `git diff <root_base_sha>` in the worktree, through the check lens. Every medium or
    higher finding carries `evidence:` (rules file). Judge regressions only against
-   `root_base_sha`, never an intermediate commit. A medium or higher finding is `[pre-existing]`
-   only when it is outside the approved scope (`spec.md`) AND its `evidence:` line shows
-   `root_base_sha` failing on that exact input; anything in scope, or unproven, stays blocking.
+   `root_base_sha`, never an intermediate commit. A medium or higher finding is
+   `[pre-existing]` only when it is outside the approved scope (`spec.md`) AND its `evidence:` line
+   shows `root_base_sha` (by its sha) failing on that exact input; anything in scope, or unproven, stays blocking.
 2. Run every scenario with `executable: yes`: replace the literal `<WORKTREE>` in `run:` with
    the worktree path, start any app on `DF_PORT_BASE + 50` and up (the base itself is the
    orchestrator's), stop it afterwards. Run commands from the commands file
@@ -37,7 +37,8 @@ you run.
    Every coverage claim gives the number of cases tried ("agreed on 2000 of 2000 generated
    cases"), never "agreed on every one". An "all" or "every" claim states its scope ("every
    one of the 40 invalid inputs tried is rejected"), never "every invalid one is rejected";
-   report the pre-existing mismatches you found too (tagged `[pre-existing]`). Inputs that
+   report the mismatches that were there before too (tagged `[pre-existing]` only by the rule in
+   step 1, else blocking). Inputs that
    `root_base_sha` rejected and the change now accepts, or other changed behaviour the spec
    does not ask for: one finding tagged `newly accepted`, with the count (not on the `build`
    track: nothing existed before). `size: small` in

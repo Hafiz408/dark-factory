@@ -116,6 +116,8 @@ finding() { printf -- '- severity: %s\n  source: %s\n  where: %s\n  what: %s\n  
 # Interpreter and tool artefacts are not changes made by a role.
 ARTEFACT_RE='(^|/)(__pycache__|\.pytest_cache|\.mypy_cache|node_modules)/|\.pyc$'
 TEST_RE='(^|/)(tests?|spec|__tests__)/|(_test|\.test|\.spec)\.[A-Za-z]+$|(^|/)test_[^/]*$'
+# Marker forms that switch a test off (a variable named skip is not one).
+OFF_RE='\.(only|skip)\(|(^|[^A-Za-z0-9_.])(xit|xtest|xdescribe|xcontext)\(|pytest\.mark\.(skip|skipif|xfail)|pytest\.(skip|xfail)\(|@(unittest\.)?skip|unittest\.expectedFailure|skipTest\(|t\.Skip(Now|f)?\(|@(Disabled|Ignore)([^A-Za-z0-9_]|$)|#\[ignore\]'
 CI_RE='^(\.github/workflows/|\.circleci/|\.buildkite/|\.gitlab-ci\.yml$|\.travis\.yml$|azure-pipelines\.yml$|bitbucket-pipelines\.yml$|Jenkinsfile$)'
 # High-confidence secret formats only: used on what leaves the machine (pushed commits, PR text), where a
 # keyword match such as 'password = request.form[...]' would block ordinary code.
@@ -383,7 +385,7 @@ changed_files() { # changed_files <worktree> <base_sha>: every file changed sinc
 
 cmd_check_diff() { # df check-diff <worktree> <base_sha> <chunk.md>: findings on stdout
   set -f
-  local wt=$1 base=$2 ch=$3 files scope allow p g hit st rest ok a
+  local wt=$1 base=$2 ch=$3 files scope allow p g hit st rest ok a rc root add n d
   files=$(changed_files "$wt" "$base")
   if [ -z "$files" ]; then finding medium integrity "-" "empty diff for chunk"; return 0; fi
   scope=$(fm_get "$ch" scope | tr -d '[]' | tr ',' ' ')
@@ -412,12 +414,28 @@ EOF
     done
     [ $ok -eq 1 ] || finding critical integrity "$p" "pre-existing test file modified or deleted"
   done
-  # A fix step may only add lines to existing tests, except in a test file its finding's `where` names.
+  # A fix step may only add lines to existing tests, except in a test file its finding's `where` names,
+  # and never adds a line that switches a test off. A test file absent at root_base_sha was written by
+  # this run, so a fix may change it (no run.conf beside the step: every file counts as existing).
   case $(basename "$ch") in FX-*) ;; *) return 0;; esac
   allow=$(fm_get "$ch" where | tr -d '[]' | tr ',' ' ')
+  rc="$(dirname "$(dirname "$ch")")/run.conf"; root=""; [ ! -f "$rc" ] || root=$(conf_get "$rc" root_base_sha)
   ( cd "$wt" && git -c core.quotePath=false diff --no-renames --numstat "$base" ) | while IFS="$(printf '\t')" read -r a st p; do
-    [ "$st" != 0 ] || continue   # "-" (binary) counts as changed
     echo "$p" | grep -Eq "$TEST_RE" || continue
+    git -C "$wt" cat-file -e "$base:$p" 2>/dev/null || continue
+    if [ -f "$wt/$p" ]; then
+      add=$( (cd "$wt" && git diff -U0 "$base" -- "$p") | awk '/^\+\+\+ /{next} /^\+/{print substr($0,2)}')
+      ! printf '%s\n' "$add" | grep -Eq "$OFF_RE" || finding critical integrity "$p" "fix step added a line that switches a test off"
+      # ponytail: Python and Go test functions only; same-named methods in two classes also count.
+      printf '%s\n' "$add" | sed -nE 's/^[[:space:]]*(async[[:space:]]+)?def[[:space:]]+(test[A-Za-z0-9_]*).*/\2/p; s/^func[[:space:]]+(Test[A-Za-z0-9_]*).*/\1/p' | sort -u |
+        while IFS= read -r n; do
+          d="^[[:space:]]*(async[[:space:]]+)?def[[:space:]]+$n\(|^func[[:space:]]+$n\("
+          [ "$(grep -cE "$d" "$wt/$p")" -le 1 ] || [ "$(grep -cE "$d" "$wt/$p")" -le "$(git -C "$wt" show "$base:$p" | grep -cE "$d")" ] ||
+            finding critical integrity "$p" "fix step defined test $n a second time, which hides the first"
+        done
+    fi
+    [ "$st" != 0 ] || continue   # "-" (binary) counts as changed
+    if [ -n "$root" ] && git -C "$wt" rev-parse -q --verify "$root^{commit}" >/dev/null && ! git -C "$wt" cat-file -e "$root:$p" 2>/dev/null; then continue; fi
     ok=0
     for g in $allow; do
       case "$p" in "${g%%:*}") ok=1;; esac
@@ -1026,7 +1044,7 @@ check_round_result() { # check_round_result <run-id> <round> <gate line> <judge>
     fi
     if accept_record "$id" "$n" "$@" >/dev/null; then
       echo "check-end: PASS round $n WITH KNOWN PROBLEMS (agreed at sign-off): list them first in the final note"
-      echo "milestone: [df $id] final check passed with known minor problems"
+      echo "milestone: [df $id] final check passed with $(check_items "$@" | kp_word)"
       check_items "$@"; return 0
     fi
   fi
@@ -1496,14 +1514,16 @@ cmd_land() { # df land <run-id> <session-id> <pr-title>
   r=merged; [ "$(conf_get "$c" merged)" = yes ] || r=local
   land_end "$id" "$sess" 0 "" "$r"
 }
+kp_word() { # stdin: check_items lines; the words for the worst one left: "minor" only when nothing above low is open
+  case $(sed -n 's/^  \([a-z]*\) .*/\1/p' | sort -u | tr '\n' ' ') in
+    *critical*|*high*|*scenario*) echo "serious known problems";; *medium*) echo "known problems";; *low*) echo "known minor problems";; *) echo "known problems";; esac
+}
 land_end() { # land_end <run-id> <session-id> <exit> <line> [merged|local]: finish, metrics into the report once, after a verified merge clean up; returns <exit>
   local rd c wt id=$1 m line=$4 rp ec=0 eo ar kp="" sy="" kw="known problems"
   run_ctx "$id"; ar=$(conf_get "$c" accepted_round) # read before the tidy-up removes the run dir
   [ -z "$ar" ] || kp="known problems, accepted at check round $ar:
 $(known_problems "$rd" "$ar")"
-  # The milestone names the worst severity left: "minor" only when nothing above low is open.
-  case $(printf '%s\n' "$kp" | sed -n 's/^  \([a-z]*\) .*/\1/p' | sort -u | tr '\n' ' ') in
-    *critical*|*high*) kw="serious known problems";; *medium*) ;; *low*) kw="known minor problems";; esac
+  [ -z "$kp" ] || kw=$(printf '%s\n' "$kp" | kp_word)
   conf_set "$c" land_rc "$3"; conf_set "$c" land_line "$line"; conf_set "$c" land_tidy "${5:-}"
   eo=$( (cmd_finish "$id" "$2") 2>&1 ) || { echo "land: could not finish the run: $(printf '%s\n' "$eo" | tail -1 | sed 's/^df: //')"; return 1; }
   m=$(cmd_metrics "$id")

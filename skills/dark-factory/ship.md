@@ -47,6 +47,12 @@ never applied, only listed in the report. A pausing run stops here (back to Paus
 
 ## 3. Land: ship, merge, test again, finish, tidy up
 
+Before land, try the final note's Try it command once in the run's working copy `{WT}` (never
+the user's folder), with the user's installed tools by absolute path if needed (e.g. the main
+clone's `.venv/bin/python`), against throwaway data in a temp dir, in the background and killed
+after 30 s (`cmd & p=$!; (sleep 30; kill $p) 2>/dev/null & wait $p`). If it cannot run safely
+(it changes the user's data, needs a login or the network), do not run it.
+
 A paused run is never offered a PR or a merge (it pauses instead). Otherwise one call does the
 whole ending for the `ship_mode` chosen at sign-off:
 `{DF} land <id> <session-id> "<goal, under 70 characters>"`, with the Bash `timeout: 600000`. It writes `pr-body.md` from the
@@ -86,10 +92,8 @@ estimate these numbers yourself. Then echo the `milestone:` line land printed (n
 
 ## 6. Final note (fill in this template, plain words, at most 10 lines, for every reader)
 
-Before writing it, run the exact Try it command in the user's folder, with what is installed
-there (e.g. the project's `.venv/bin/python`) and data or a date range that shows something.
-Print it only if it exits 0 with output; otherwise the Try it line says in one plain line what
-is needed first. No `file:line` anywhere in the note; test-coverage gaps go only in the report.
+Try it is the command you ran before land (section 3), printed only if it exited 0 with output;
+otherwise the Try it line says in one plain line what is needed first. No `file:line` anywhere in the note; test-coverage gaps go only in the report.
 Link nothing that gets deleted: paths only under `reports/<id>/`, never the run folder.
 Drop a line in `[if ...]` that does not apply. Never use internal words (land, gate, sha, lane,
 round, agents, PR, hidden checks, scenario, differential, faulty, rewritten, slow and load

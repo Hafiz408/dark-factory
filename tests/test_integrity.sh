@@ -198,6 +198,32 @@ sed 's/^where:.*/where: [tests\/test_blocks.py:2]/' "$T/FX-4.md" > "$T/FX-5.md"
 sed -i.bak 's/x <!--/<!--/' tests/test_blocks.py && rm -f tests/test_blocks.py.bak
 assert_eq "" "$("$DF" check-diff "$R" "$FXB" "$T/FX-5.md")" "fx_test_named_by_where_may_change"
 git checkout -q tests/test_blocks.py
+# Added lines that switch tests off are flagged in any existing test file, also the one where names.
+printf '@pytest.mark.skip\n' >> tests/test_blocks.py
+assert_contains "switches a test off" "$("$DF" check-diff "$R" "$FXB" "$T/FX-5.md")" "fx_added_skip_marker_flagged"
+git checkout -q tests/test_blocks.py
+for m in 'it.only("a", f)' 'xit("a", f)' 'xdescribe("a", f)' 'self.skipTest("x")' '@Disabled' '@Ignore' 't.Skip("x")' '@pytest.mark.xfail'; do
+  printf '%s\n' "$m" >> tests/test_blocks.py
+  assert_contains "switches a test off" "$("$DF" check-diff "$R" "$FXB" "$T/FX-4.md")" "fx_added_marker_flagged: $m"
+  git checkout -q tests/test_blocks.py
+done
+printf 'def test_d():\n    skip = 1\n    assert skip == 1\n' >> tests/test_blocks.py
+assert_eq "" "$("$DF" check-diff "$R" "$FXB" "$T/FX-4.md")" "fx_variable_named_skip_not_flagged"
+git checkout -q tests/test_blocks.py
+printf 'def test_c():\n    pass\n' >> tests/test_blocks.py
+assert_contains "test_c" "$("$DF" check-diff "$R" "$FXB" "$T/FX-4.md")" "fx_redefined_test_name_flagged"
+git checkout -q tests/test_blocks.py
+# A test file this run wrote (absent at root_base_sha) may be edited by a fix step; the marker check still applies.
+mkdir -p "$T/run/chunks"; cp "$T/FX-4.md" "$T/run/chunks/FX-4.md"; echo "root_base_sha=$BASE3" > "$T/run/run.conf"
+sed -i.bak 's/x <!--/<!--/' tests/test_blocks.py && rm -f tests/test_blocks.py.bak
+assert_eq "" "$("$DF" check-diff "$R" "$FXB" "$T/run/chunks/FX-4.md")" "fx_test_written_this_run_may_change"
+printf 'xit("a", f)\n' >> tests/test_blocks.py
+assert_contains "switches a test off" "$("$DF" check-diff "$R" "$FXB" "$T/run/chunks/FX-4.md")" "fx_marker_flagged_in_test_written_this_run"
+git checkout -q tests/test_blocks.py
+echo "root_base_sha=$FXB" > "$T/run/run.conf"
+sed -i.bak 's/x <!--/<!--/' tests/test_blocks.py && rm -f tests/test_blocks.py.bak
+assert_contains "tests/test_blocks.py" "$("$DF" check-diff "$R" "$FXB" "$T/run/chunks/FX-4.md")" "fx_test_present_at_root_base_is_protected"
+git checkout -q tests/test_blocks.py
 
 # a FAIL verdict explained only by a pre-existing finding passes; with a failed hidden check it does not
 G=$(mktemp)
