@@ -319,7 +319,7 @@ finish
 # v0.3.1 round 1: evaluator findings
 echo "$SO" | grep -q "signoff-details.md" && echo "$SO" | grep -q "Approving lets me run them" && ! echo "$SO" | grep -q "drafted, please confirm" && ok "sign-off: details go to a file; approval confirms start and test" || bad "sign-off: details go to a file; approval confirms start and test"
 grep -q "could not run here (<why>), none failed" "$SH" && grep -q "never the" "$SH" && grep -q "only how many helpers" "$SH" && ok "final note: could-not-run wording, milestone not land line, helper count only" || bad "final note: could-not-run wording, milestone not land line, helper count only"
-grep -q "re-run each leftover finding's evidence at the final commit" "$SH" && grep -q '"still rejected"' "$SH" && ok "report: leftovers re-checked; newly accepted inputs stated with a count" || bad "report: leftovers re-checked; newly accepted inputs stated with a count"
+grep -q "re-run each leftover finding's evidence at" "$SH" && grep -q '"still rejected"' "$SH" && ok "report: leftovers re-checked; newly accepted inputs stated with a count" || bad "report: leftovers re-checked; newly accepted inputs stated with a count"
 grep -q "newly accepted" "$ROOT/agents/checker.md" && grep -q "newly accepted" "$S" && grep -q "one fix step even when low" "$S" && ok "differential: newly accepted inputs get one fix" || bad "differential: newly accepted inputs get one fix"
 grep -q "uv python find" "$ROOT/agents/checker.md" && grep -q "about 3 minutes" "$ROOT/agents/checker.md" && ok "checker: looks for tools before manual; time-boxed on small work" || bad "checker: looks for tools before manual; time-boxed on small work"
 grep -q "must add up" "$ROOT/agents/refiner.md" && grep -q "best effort with a clear" "$ROOT/agents/refiner.md" && grep -q "never a refusal" "$ROOT/agents/refiner.md" && ok "refiner: defaults never narrow; speed limits are best effort" || bad "refiner: defaults never narrow; speed limits are best effort"
@@ -335,3 +335,10 @@ grep -q "5 for a new app, 3 when .size: small." "$S" && grep -q "Technical choic
 grep -q "never a waiting message" "$S" && grep -q "my questions follow in a few minutes" "$S" && ok "first reply says what happens next; no waiting messages" || bad "first reply says what happens next; no waiting messages"
 grep -q "check its real usage" "$ROOT/agents/qa-author.md" && ok "qa-author: checks an existing command's real usage" || bad "qa-author: checks an existing command's real usage"
 grep -q "no file names or code; the user sees it" "$ROOT/agents/planner.md" && ok "planner: step titles in everyday words" || bad "planner: step titles in everyday words"
+
+# speed regression fixes
+grep -q "exactly one real test" "$ROOT/agents/builder.md" && grep -q "in-process" "$ROOT/agents/builder.md" && grep -q "under about 10 s" "$ROOT/agents/builder.md" && ok "builder: one subprocess test per command, the rest in-process, fast suite" || bad "builder: one subprocess test per command, the rest in-process, fast suite"
+grep -q "panel/<id>-rewrite.md" "$S" && grep -q "VERDICT: PASS - rewrote" "$ROOT/agents/qa-author.md" && ok "a scenario rewrite records its verdict" || bad "a scenario rewrite records its verdict"
+grep -q "owning step created or touched" "$S" && ok "fix steps list the owning step's test files in touches_tests" || bad "fix steps list the owning step's test files in touches_tests"
+grep -q "spaces at either end trimmed" "$ROOT/agents/refiner.md" && ok "refiner: typed text is trimmed by default" || bad "refiner: typed text is trimmed by default"
+grep -q "not on the .build." "$ROOT/agents/checker.md" && grep -q "except on the .build. track" "$SH" && ok "new app: no newly-accepted check or leftover re-check" || bad "new app: no newly-accepted check or leftover re-check"

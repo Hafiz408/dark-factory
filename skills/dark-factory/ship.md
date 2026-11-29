@@ -18,8 +18,8 @@ Write `{RD}/report.md`, plain words first:
 - `## How it was checked`: hidden checks passed (x of y, manual ones listed), tests added and
   the full suite result, the full app tests result (or `e2e: not configured`, never described
   as a pass), check rounds used, any differential check with its number of cases tried.
-- `## Anything left` (re-run each leftover finding's evidence at the final commit first; drop
-  what no longer reproduces): open low findings (the "what to delete" list), assumptions taken,
+- `## Anything left` (except on the `build` track, re-run each leftover finding's evidence at
+  the final commit first; drop what no longer reproduces): open low findings (the "what to delete" list), assumptions taken,
   failures that were already there before the run, manual checks for the user, technical
   leftovers, and (added after the retro) its plugin proposals from `proposals-new.md`.
 - `## Technical changes`: modules touched, new dependencies, schema, config, migrations.

@@ -24,8 +24,9 @@ Method:
 5. A step that touches caching, memoisation or a loop over input adds a scaling check (for
    example the same call at n=200 and n=2000 stays roughly linear), so a slowdown cannot slip
    in. Prefer the simplest structure that meets the criteria.
-6. Each user-facing command the step adds or changes gets one real test that runs it end to
-   end, unmocked (the real entry point, real files in a temp dir).
+6. Each user-facing command the step adds or changes gets exactly one real test that runs it
+   end to end as a subprocess, unmocked (real files in a temp dir); every other test calls the
+   code in-process. Time the full suite: keep it under about 10 s.
 
 Hard rules:
 - Change only paths inside the step's `scope`. Never create a test file outside the step's

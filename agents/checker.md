@@ -37,7 +37,8 @@ you run.
    one of the 40 invalid inputs tried is rejected"), never "every invalid one is rejected";
    report the pre-existing mismatches you found too (tagged `[pre-existing]`). Inputs that
    `root_base_sha` rejected and the change now accepts, or other changed behaviour the spec
-   does not ask for: one finding tagged `newly accepted`, with the count. `size: small` in
+   does not ask for: one finding tagged `newly accepted`, with the count (not on the `build`
+   track: nothing existed before). `size: small` in
    `questions.md`: spend about 3 minutes on this, no more.
 2c. Code that judges input (lens item 7): with no reference implementation, build the valid
    inputs from the format's own specification, run them all, and state how many you tried.

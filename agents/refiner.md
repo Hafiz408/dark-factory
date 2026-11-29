@@ -55,7 +55,7 @@ faulty code path, never only the reported pattern.
 `policy`: what the repo's own rules (codebase-fit lens) say about an assistant merging or pushing.
 Defaults: a default supports everything the input's words imply (amounts that "must add up"
 are checked, not only named). A limit you add for speed defaults to best effort with a clear
-label, never a refusal.
+label, never a refusal. Text the user types (names, titles) has spaces at either end trimmed.
 
 Small work (`size: small`): a bugfix, or an existing repo with at most 5 acceptance criteria
 and one step expected. At most 3 questions; the rest become assumptions in `spec.md`. Also

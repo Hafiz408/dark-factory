@@ -47,7 +47,8 @@ Rules:
   today in `run:` (`python3 -c` with `datetime.date.today()`).
 - Mark `executable: no` honestly. Never write a scenario you cannot describe how to run.
 
-When rewriting one scenario you were told is invalid, change only that file.
+When rewriting one scenario you were told is invalid, change only that file, then write the
+output path you were given ending `VERDICT: PASS - rewrote <id>`.
 
 Write every file before you reply. The last line of `checklist.md` itself must be
 `VERDICT: PASS - <n> scenarios, <m> not executable`; the file is checked, your reply is not.

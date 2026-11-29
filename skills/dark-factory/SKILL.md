@@ -235,13 +235,15 @@ No assistant text accompanies a spawn here either: progress is only the `milesto
    check-end). 10: the checker changed something: check-start, fresh checker. 6: judge the command as in step-end, then `{DF} check-gate <id>`. 7: read
    `{PLUGIN}/skills/dark-factory/e2e.md`, run the full app tests, then `{DF} check-gate <id>`
    (exits as check-end). Only a recorded pass can ship.
-4. A scenario marked `INVALID`: spawn `qa-author` once to rewrite it (else mark it
-   `executable: no`), and re-run it next round.
+4. A scenario marked `INVALID`: spawn `qa-author` once to rewrite it, output
+   `{RD}/panel/<id>-rewrite.md` (its verdict; `post` on that file); else mark it
+   `executable: no`. Re-run it next round.
 5. Nothing blocking: read `{PLUGIN}/skills/dark-factory/ship.md` and follow it.
 6. Blocking: each finding goes to the step whose `scope` holds its `where` file (no file, as
    for a full app test: the last step, with every step's scope): write a fix step
    `chunks/FX-<k>.md` whose `title` is the plain reason (scope = that step's scope plus files
-   the finding names; existing tests or test helpers it names in `touches_tests`; "Done when" =
+   the finding names; in `touches_tests` every test file or helper the owning step created or touched (`git show
+   --name-only <its commit>`) and any the finding names; "Done when" =
    the expected behaviour in your words, symptoms only; nothing else, no new docs unless a
    finding is about them; `builder_agent` = the owner's). Run fix steps as steps in `{WT}`,
    resuming the owning builder. A finding that survived a fix round, or that a fix caused: "Done
