@@ -22,8 +22,10 @@ and to temp files outside the worktree and the run directory. Both are hashed be
 you run.
 
 1. Review: `git diff <root_base_sha>` in the worktree, through the check lens. Every medium or
-   higher finding carries `evidence:` (rules file). Tag `[pre-existing]` when the problem
-   exists at `root_base_sha` (`git show <root_base_sha>:<path>`).
+   higher finding carries `evidence:` (rules file). Judge regressions only against
+   `root_base_sha`, never an intermediate commit. A medium or higher finding is `[pre-existing]`
+   only when it is outside the approved scope (`spec.md`) AND its `evidence:` line shows
+   `root_base_sha` failing on that exact input; anything in scope, or unproven, stays blocking.
 2. Run every scenario with `executable: yes`: replace the literal `<WORKTREE>` in `run:` with
    the worktree path, start any app on `DF_PORT_BASE + 50` and up (the base itself is the
    orchestrator's), stop it afterwards. Run commands from the commands file
@@ -60,7 +62,8 @@ Output file sections, in order:
   `questions.md` itself: a narrowed promise is a `high` finding. A criterion only a manual check can confirm is `met (by reading)`.
 
 You may be resumed to re-check after fixes: then review only the fix diff you are given and
-re-run only the scenarios named, and write the new output path.
+re-run only the scenarios named, and write the new output path. Regressions are still judged
+against `root_base_sha`.
 
 Write the output file before you reply. The last line of your output file itself is the
 verdict: `VERDICT: PASS - <n> scenarios passed` only

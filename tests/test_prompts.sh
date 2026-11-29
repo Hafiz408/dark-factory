@@ -352,4 +352,6 @@ grep -q "never in a worktree a builder may be changing" "$ROOT/agents/qa-author.
 
 # v0.3.1 last round: fix steps never loosen tests
 grep -q "Never reformat, remove or loosen an existing assertion" "$ROOT/agents/builder.md" && grep -q '`where` = the finding'"'"'s `where` files' "$S" && ok "fix steps: builder never loosens assertions; the step carries the finding's where" || bad "fix steps: builder never loosens assertions; the step carries the finding's where"
+grep -q "nearest neighbouring shapes" "$ROOT/agents/refiner.md" && grep -q "nearest cases the spec leaves out" "$SF" && ok "refiner: scope lists input shapes, names the nearest left out; sign-off says it" || bad "refiner: scope lists input shapes, names the nearest left out; sign-off says it"
+grep -q "never an intermediate commit" "$ROOT/agents/checker.md" && grep -q "outside the approved scope" "$ROOT/agents/checker.md" && grep -q "in scope, or unproven, stays blocking" "$ROOT/agents/checker.md" && ok "checker: regressions against root_base_sha; pre-existing only out of scope with base proof" || bad "checker: regressions against root_base_sha; pre-existing only out of scope with base proof"
 finish

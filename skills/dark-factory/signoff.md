@@ -13,7 +13,7 @@ agents, cap, branch, base, merge checks, e2e, scenario, step file.
 **Here is my plan. Please approve it.**
 What I understood: <the goal, one sentence>. This is <a new app | a new feature | a bug fix> (say `build`, `feature` or `bugfix` if not).
 What I'll do: <what you will be able to do, in your words>, with tests for each part.
-What I won't do: <what is left out>.
+What I won't do: <what is left out; name the nearest cases the spec leaves out, in plain words>.
 When it's done: <the ending sentence below>[ <a repo rule that set it, quoted in one line>].
 How long: about <range from the estimate line> minutes. This is a rough range, not a promise. I stop and ask only if it goes past <cap minutes> minutes or <cap agents> helpers (a safety limit well above the estimate).
 [if `{DF} mode` is not `auto`, `bypassPermissions` or `unknown`] You will be asked for permission while I work. To walk away, switch to auto mode first (Shift+Tab until it says auto).

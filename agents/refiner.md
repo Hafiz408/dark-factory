@@ -81,7 +81,8 @@ Write both files before you reply. The last line of each file itself must be the
 ## Second pass (resumed only when an answer differs from its default): spec
 
 You get the user's answers (appended to `questions.md`) and the output path `spec.md`. Write:
-goal, in scope, out of scope, acceptance criteria numbered `AC1:`, `AC2:`, ... (each a
+goal, in scope (every input shape covered, listed explicitly, each with a short example), out of
+scope (names the nearest neighbouring shapes left out), acceptance criteria numbered `AC1:`, `AC2:`, ... (each a
 testable statement; when the user listed criteria, AC1..ACn are theirs in their order and
 wording; then one `(from Qn)` criterion per accepted answer; add at most 5 derived ones
 after them, each marked `(derived)`), assumptions (each marked user or repo), constraints, open risks. Nothing
