@@ -6,8 +6,8 @@ No question to the user here: the ship mode was chosen at sign-off. The only sto
 permission denial.
 
 When check-end said `WITH KNOWN PROBLEMS` (or the user accepted them), the report's
-anything-left section and the first lines of the final note name each one in plain words
-with its `where` location (`{DF} land` refuses a report without them and prints them again).
+anything-left section names each one with its `where` location (`{DF} land` refuses a report
+without them and prints them again); the first lines of the final note name each in plain words.
 
 ## 1. Report
 
@@ -86,6 +86,11 @@ estimate these numbers yourself. Then echo the `milestone:` line land printed (n
 
 ## 6. Final note (fill in this template, plain words, at most 10 lines, for every reader)
 
+Before writing it, run the exact Try it command in the user's folder, with what is installed
+there (e.g. the project's `.venv/bin/python`) and data or a date range that shows something.
+Print it only if it exits 0 with output; otherwise the Try it line says in one plain line what
+is needed first. No `file:line` anywhere in the note; test-coverage gaps go only in the report.
+Link nothing that gets deleted: paths only under `reports/<id>/`, never the run folder.
 Drop a line in `[if ...]` that does not apply. Never use internal words (land, gate, sha, lane,
 round, agents, PR, hidden checks, scenario, differential, faulty, rewritten, slow and load
 tests). Numbers come only from the metrics line and the report.

@@ -33,7 +33,7 @@ newrun() { # newrun <repo> <ship word>: a run at stage check, signed off, with o
 land() { local rc=0; ( cd "$1" && shift && env "$@" ) >"$T/out" 2>&1 || rc=$?; echo "$rc"; }
 
 # merge, green: one call ends with the run merged, re-tested, finished and archived
-A=$(newrun "$C" merge); AB=$(df "$C" conf-get "$SC/$A/run.conf" branch)
+A=$(newrun "$C" merge); AB=$(df "$C" conf-get "$SC/$A/run.conf" branch); echo details > "$SC/$A/signoff-details.md"
 assert_eq "0" "$(land "$C" "$DF" land "$A" s1 "Add c")" "land_merge_green: exit 0"
 assert_contains "land: done: merged and verified: https://example.test/pr/" "$(cat "$T/out")" "land_merge_green: one plain line"
 assert_contains "time:" "$(cat "$T/out")" "land prints the metrics line"
@@ -41,6 +41,7 @@ assert_contains "milestone: [df $A] merged and re-tested after the merge: https:
 assert_fail "land_merge_green: run dir cleaned" test -d "$SC/$A"
 assert_ok "land_merge_green: report archived with time and agents" grep -q "^## Time and agents" "$SC/reports/$A/report.md"
 assert_ok "land_merge_green: report has the post-merge result" grep -q "passed again after the merge" "$SC/reports/$A/report.md"
+assert_ok "land_archives_signoff_details" test -f "$SC/reports/$A/signoff-details.md"
 assert_ok "pr body is the report before Technical changes" grep -q "What changed" "$SC/reports/$A/report.md"
 assert_fail "land_merge_green: local branch removed" git -C "$C" show-ref --verify -q "refs/heads/$AB"
 grep -q -- "--admin" "$GH_LOG" && bad "land never uses --admin" || ok "land never uses --admin"
@@ -238,6 +239,8 @@ printf '# Report\n## What changed\n- c\n## Anything left\n- WITH KNOWN PROBLEMS:
 assert_eq "0" "$(land "$C" "$DF" land "$N" s1 "Add c")" "land with accepted problems listed"
 assert_contains "merged and verified WITH KNOWN PROBLEMS" "$(cat "$T/out")" "land says WITH KNOWN PROBLEMS"
 assert_contains "medium c.txt:1: rare layout" "$(cat "$T/out")" "land lists the known problems"
+assert_contains "with known problems (listed in the report)" "$(grep '^milestone:' "$T/out")" "land_milestone_by_severity: medium is not called minor"
+case "$(cat "$T/out")" in *"known minor problems"*) bad "land_milestone_by_severity: no 'minor' for medium";; *) ok "land_milestone_by_severity: no 'minor' for medium";; esac
 
 # after a PR merge the user's own folder is fast-forwarded only when it is clean and on the target
 adv() { echo "$1" > "$M/$1.txt"; git -C "$M" add "$1.txt"; git -C "$M" commit -qm "$1"; git -C "$M" pull -q --no-rebase origin main 2>/dev/null; git -C "$M" push -q origin main; }

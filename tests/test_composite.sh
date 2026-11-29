@@ -139,6 +139,7 @@ printf 'VERDICT: PASS - 1 scenarios, 0 not executable\n' > "$rd/scenarios/checkl
 assert_eq "0" "$(run check-start "$id" s1)" "check-start runs"; D=$(dg)
 assert_contains "round: 1 of 3" "$(out)" "check-start prints the round"
 assert_contains "milestone: [df $id] final check, round 1" "$(out)" "check_start_milestone"
+assert_contains "milestone: [df $id] the check usually takes a few minutes" "$(out)" "check_start_says_how_long"
 assert_contains "milestone: [df $id] all 1 steps done" "$(out)" "check_start round 1 repeats that every step is done"
 assert_contains "output: $rd/panel/check-r1.md" "$(out)" "check-start prints the output path"
 assert_eq "check:1" "$("$DF" conf-get "$C" stage):$("$DF" conf-get "$C" review_round)" "check-start sets the stage and bumps the round"

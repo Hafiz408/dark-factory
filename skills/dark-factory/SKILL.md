@@ -63,9 +63,9 @@ holds the command for approval, which stalls an unattended run.
 Plain words in everything the user sees (they may not be technical): say step, check, working
 copy, full app tests, never chunk, lens, worktree, e2e or gate. Between sign-off and the final
 note write only milestone lines `[df <id>] <plain event>`: echo every `milestone:` line any df
-command prints, word for word, as soon as it prints (never skip or merge one), plus one for a pause, a stuck step, a PASS you set yourself, and the end. Nothing
+command prints, word for word, once, as soon as it prints (never skip, merge or repeat one), plus one for a pause, a stuck step and the end. Nothing
 else ("Step 1 is being built now."), before, between or after tool calls, except a stop that
-needs the user; while waiting on a spawn, only the latest milestone line. Before sign-off too,
+needs the user; while waiting on a spawn, nothing. Before sign-off too,
 never a waiting message ("I'm waiting for the first pass"): the only text is the questions,
 the screen, and the one line of Start step 6. No file name or internal term in any of them.
 

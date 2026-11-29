@@ -973,7 +973,7 @@ cmd_check_start() { # df check-start <run-id> <session-id>: exit 2 lock held els
   mark_epoch "$rd"
   ro_take "$1" "$wt" "$out" # after every write above: they are part of the hash
   [ "$n" -gt 1 ] || echo "milestone: [df $1] all $(ls "$rd"/chunks/*.md | grep -vc '/FX-') steps done"
-  echo "milestone: [df $1] final check, round $n"
+  echo "milestone: [df $1] final check, round $n"; echo "milestone: [df $1] the check usually takes a few minutes"
   echo "round: $n of $(conf_get "$c" max_review_rounds)"; echo "output: $out"
   [ "$n" -le 1 ] || echo "fix diff: git diff $(conf_get "$c" "check_head_r$((n - 1))")..HEAD"
 }
@@ -1497,10 +1497,13 @@ cmd_land() { # df land <run-id> <session-id> <pr-title>
   land_end "$id" "$sess" 0 "" "$r"
 }
 land_end() { # land_end <run-id> <session-id> <exit> <line> [merged|local]: finish, metrics into the report once, after a verified merge clean up; returns <exit>
-  local rd c wt id=$1 m line=$4 rp ec=0 eo ar kp="" sy=""
+  local rd c wt id=$1 m line=$4 rp ec=0 eo ar kp="" sy="" kw="known problems"
   run_ctx "$id"; ar=$(conf_get "$c" accepted_round) # read before the tidy-up removes the run dir
   [ -z "$ar" ] || kp="known problems, accepted at check round $ar:
 $(known_problems "$rd" "$ar")"
+  # The milestone names the worst severity left: "minor" only when nothing above low is open.
+  case $(printf '%s\n' "$kp" | sed -n 's/^  \([a-z]*\) .*/\1/p' | sort -u | tr '\n' ' ') in
+    *critical*|*high*) kw="serious known problems";; *medium*) ;; *low*) kw="known minor problems";; esac
   conf_set "$c" land_rc "$3"; conf_set "$c" land_line "$line"; conf_set "$c" land_tidy "${5:-}"
   eo=$( (cmd_finish "$id" "$2") 2>&1 ) || { echo "land: could not finish the run: $(printf '%s\n' "$eo" | tail -1 | sed 's/^df: //')"; return 1; }
   m=$(cmd_metrics "$id")
@@ -1522,7 +1525,7 @@ $(known_problems "$rd" "$ar")"
       *) line="$line (WITH KNOWN PROBLEMS)";; esac
     echo "land: $line"; printf '%s\n' "$kp"
   else echo "land: $line"; fi
-  echo "milestone: [df $id] $(printf '%s\n' "$line" | sed 's/^done: //; s/ and verified/ and re-tested after the merge/; s/ WITH KNOWN PROBLEMS/ with known minor problems (listed in the report)/; s/ (panel\/postmerge.log)//')"
+  echo "milestone: [df $id] $(printf '%s\n' "$line" | sed 's/^done: //; s/ and verified/ and re-tested after the merge/; s/ WITH KNOWN PROBLEMS/ with '"$kw"' (listed in the report)/; s/ (panel\/postmerge.log)//')"
   [ -z "$sy" ] || echo "milestone: [df $id] $sy"
   echo "$m"; echo "report: $rp"
   return "$3"
@@ -1664,7 +1667,7 @@ cmd_clean() { # df clean <run-id> [--force] [--branch] [--archive]: removes work
   fi
   if [ -n "$ar" ]; then # no run.conf in the archive, so list, status and sweep never see it
     a="$(state_root)/reports/$id"; mkdir -p "$a"
-    for f in report.md spec.md plan.md questions.md log.md spawns.tsv panel scenarios; do
+    for f in report.md spec.md plan.md questions.md signoff-details.md log.md spawns.tsv panel scenarios; do
       [ ! -e "$rd/$f" ] || cp -R "$rd/$f" "$a/" || die "clean: could not archive $f; nothing removed"
     done
   fi
