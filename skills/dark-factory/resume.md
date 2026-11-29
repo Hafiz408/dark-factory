@@ -37,7 +37,9 @@ diff since the step's `base_sha`) and store the new id.
    Status `waiting_permission`: set `status active` once the user says it is allowed.
 7. An interrupted wave (a step file whose `sub_worktree` is not `null`): `{DF} sub-drop <id> NN`,
    set it `pending`, `interrupts` +1; reset `{WT}` to the last `commit` line in `log.md` (none: `root_base_sha`).
-8. By stage (a v0.2 run's stage maps as: `loop` is `build`; `integrate`, `review`, `qa` and
+8. Stage `build` or later and `{RD}/scenarios/` holds no `S*.md` (small work cut off before its
+   hidden checks): spawn `qa-author` as in SKILL.md plan step 1 (`pre`, `post`) before anything else.
+9. By stage (a v0.2 run's stage maps as: `loop` is `build`; `integrate`, `review`, `qa` and
    `e2e` are `check`):
    - before `signoff`: re-ask only unanswered questions, then continue the stages.
    - `build`: a step `running` is reset to its `base_sha` (`git -C {WT} reset --hard <sha>`,

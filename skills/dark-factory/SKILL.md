@@ -129,9 +129,10 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    (spec, track file, repo, detected env, lessons, run dir; pass `model: sonnet` on every track,
    `model: opus` only when the spec touches auth, payments, secrets, data deletion or
    migrations, or the repo has more than about 200 source files) and `qa-author` (spec, track
-   file, profile run text, output `{RD}/scenarios/`). `plan: written` in `questions.md` (small
-   work; the refiner's resume resets it when an answer changes the design): no planner, spawn
-   `qa-author` alone; it still writes the hidden checks from the spec only.
+   file, profile run text, outputs `{RD}/scenarios/checklist.md` and `{RD}/scenarios/S<n>.md`,
+   every file inside `{RD}/scenarios/`). `plan: written` in `questions.md` (small work; the
+   refiner's resume resets it when an answer changes the design): no planner and no qa-author
+   now; qa-author spawns after approval (Build, One step 2).
 2. Planner `BLOCKED`: `Recommend abort: <reason>` at sign-off. Scenarios with `executable: no`
    are listed at sign-off as manual checks.
 
@@ -187,7 +188,9 @@ lane's first step, when the resume fails, and when `step-end` says it has done 6
 1. `{DF} step-start <id> NN <session-id>` (budget, lock, `base_sha`, `status running`, attempt
    +1) prints the base, attempt, worktree and builder output path. Exit 3: pause at a
    cap. Exit 8: its attempts are used up; df reset it and marked it BLOCKED (go to 4).
-2. The builder (spawn or resume) writes that builder output.
+2. The builder (spawn or resume) writes that builder output. `{RD}/scenarios/` holds no `S*.md`
+   (small work): in the same message spawn `qa-author` as in plan (never give the builder a
+   scenario path or text); wait for both, `post` qa-author on its checklist, then step-end.
 3. `{DF} step-end <id> NN <lane> <agent-id> <tokens> spawn|resume "<title>"` logs the spawn,
    stores the agent ids, runs every mechanical check (scope and test integrity, canary,
    commit, redcheck, each `env.commands` line with `test_cmd` and `baseline.failing`, gate;
@@ -220,7 +223,8 @@ No assistant text accompanies a spawn here either: progress is only the `milesto
 1. `{DF} check-start <id> <session-id>` (stage, round count, validate, lock, read-only hashes)
    prints the round, output path and, from round 2, the fix diff. Exit 8: a step is BLOCKED or
    SKIPPED: pause without spawning. 3: a cap (re-checking an applied fix ignores the time
-   cap). A validate failure (a changed profile) pauses.
+   cap). A validate failure (a changed profile) pauses. `no hidden checks`: spawn `qa-author`
+   (`pre`, `post`), then check-start again.
 2. Round 1: spawn `checker` with `{PLUGIN}/lenses/check.md`, `{RD}/input.md`, spec,
    `questions.md`, plan, step files, `{RD}/scenarios/` (with `checklist.md`), `{WT}`,
    `root_base_sha`, `env.commands`, `DF_PORT_BASE` = `port_base` unchanged (it runs its app on

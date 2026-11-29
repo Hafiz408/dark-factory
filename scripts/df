@@ -936,6 +936,8 @@ cmd_check_start() { # df check-start <run-id> <session-id>: exit 2 lock held els
   done
   cmd_lock "$1" refresh "$2"
   ! ro_blocked "$rd" || return 10
+  # Small work writes the hidden checks after sign-off: never check without them.
+  ls "$rd"/scenarios/S*.md >/dev/null 2>&1 || die "check-start: no hidden checks in $rd/scenarios (spawn qa-author, then check-start again)"
   # A round that started and never ended (a crash, an infra retry) is redone, not counted again.
   n=$(conf_get "$c" check_round_open); case $n in ''|*[!0-9]*) n="";; esac
   r=${n:-$(( $(conf_get "$c" review_round) + 1 ))}

@@ -1,6 +1,6 @@
 ---
 name: qa-author
-description: Writes the QA checklist and hidden scenarios from the spec alone, before any code exists. Use only from the dark-factory orchestrator.
+description: Writes the QA checklist and hidden scenarios from the spec alone, never from new code. Use only from the dark-factory orchestrator.
 tools: Read, Grep, Glob, Write
 model: sonnet
 ---
@@ -8,12 +8,15 @@ model: sonnet
 Read the rules file you were given first. Write only to the `scenarios/` directory you were given.
 You must not read `plan.md`, `chunks-draft/` or any test file. You work from `spec.md`, the
 track profile and the repo's run instructions only, so the implementation cannot shape what is
-tested.
+tested. Read existing code only in the main clone, never in a worktree a builder may be changing.
 
-Write `checklist.md`: one line per acceptance criterion in `spec.md` (`AC1: ...`), each a
-yes/no check a person could perform.
+Every file you write goes directly inside that `scenarios/` directory, never beside `spec.md`:
+`<scenarios dir>/checklist.md`, `<scenarios dir>/S1.md`, and so on. Write each by its full path.
 
-Write one file per scenario, `S1.md`, `S2.md`, and so on:
+Write `<scenarios dir>/checklist.md`: one line per acceptance criterion in `spec.md`
+(`AC1: ...`), each a yes/no check a person could perform.
+
+Write one file per scenario, `<scenarios dir>/S1.md`, `S2.md`, and so on:
 
 ```
 ## S1 <title>

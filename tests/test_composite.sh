@@ -128,6 +128,10 @@ assert_ok "pre at a cap still stores the hashes (the retro ignores exit 3)" test
 
 # check-start / check-end
 "$DF" conf-set "$C" ship_mode local; "$DF" profile-pin "$id" >/dev/null
+assert_eq "1" "$(run check-start "$id" s1)" "check_start_needs_scenarios: refused while scenarios/ is empty"
+assert_contains "no hidden checks" "$(out)" "check-start says the hidden checks are missing"
+assert_eq "build" "$("$DF" conf-get "$C" stage)" "a refused check-start changes nothing"
+printf 'canary: DFC-zzzz9999\n' > "$rd/scenarios/S1.md"
 assert_eq "0" "$(run check-start "$id" s1)" "check-start runs"; D=$(dg)
 assert_contains "round: 1 of 3" "$(out)" "check-start prints the round"
 assert_contains "milestone: [df $id] final check, round 1" "$(out)" "check_start_milestone"

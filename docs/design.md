@@ -81,7 +81,10 @@ intake -> refine -> plan -> preflight -> signoff -> build -> check -> ship -> me
   Nothing is asked after this except a permission stop. The step list comes from `df steps`
   (from the step files, in run order), so it cannot disagree with the plan. A profile with no
   commands is one plain line, not a block. Small work (`size: small`): the refiner also writes the one-step plan, so no planner is
-  spawned, and asks at most 3 questions. `df signoff` records the ending, pins the profile
+  spawned, and asks at most 3 questions. Its `qa-author` spawns after approval, beside step 1's
+  builder, and finishes before step 1's `step-end` (the canary scan needs the scenarios);
+  `df check-start` refuses while `scenarios/` holds no scenario, and resume spawns `qa-author`
+  when they are missing. `df signoff` records the ending, pins the profile
   and commands, moves the steps in, validates and sets stage `build`.
 
 ## 3a. Orchestrator cost

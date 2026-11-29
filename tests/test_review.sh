@@ -13,6 +13,7 @@ digest() { sed -n 's/^ro: //p' "$rd/../out"; }
 mkdir -p "$rd/chunks-draft"
 printf -- '---\nid: 01\ntitle: One\ndepends_on: []\nstatus: pending\nattempts: 0\nbase_sha: null\nscope: [src/**, tests/**]\ntouches_tests: []\nrisk: normal\nsize: S\nbuilder_agent: null\n---\n# One\n' > "$rd/chunks-draft/01.md"
 "$DF" signoff "$id" local >/dev/null; S="$rd/chunks/01.md"
+printf 'canary: DFC-zzzz9999\n' > "$rd/scenarios/S1.md"
 OUTF=panel/01-a1-security.md; printf 'ok\nVERDICT: PASS - fine\n' > "$rd/$OUTF"
 
 # 2: fail closed and tamper-evident

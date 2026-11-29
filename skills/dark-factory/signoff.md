@@ -58,7 +58,9 @@ Reply `approve`, `amend <what to change>` or `abort`. After this I won't ask any
 - Other endings the user may answer: `merge`, `no merge` (stop at the review page), `local`,
   `branch`. The `cap:` line and the estimate line as printed.
 - The step list exactly as `{DF} steps` printed it; hidden checks: number and titles only
-  (never steps); manual checks. Assumptions with sources. How: `plan.md`'s Approach,
+  (never steps); manual checks. Small work (no scenarios yet): instead "The hidden checks are
+  written after approval from the agreed spec; any manual checks are named in the final note."
+  Assumptions with sources. How: `plan.md`'s Approach,
   Alternatives considered and Trade-offs, at most ten lines.
 - Commands I will run (`env.commands`), new dependencies, and `{PROFILE}` verbatim on every run
   (how I start, stop and test the app), marked "drafted this run, please confirm" when it was
