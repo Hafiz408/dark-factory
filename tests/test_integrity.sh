@@ -170,6 +170,35 @@ out=$("$DF" check-diff "$R" "$GBASE" "$T/chg.md")
 assert_contains "tests/test_a.py" "$out" "a test file the glob does not match is still flagged"
 git checkout -q tests/test_a.py tests/fixtures
 
+# Eval14 FX-4: a fix step changed an existing assertion in a test the owning step wrote (allowed by
+# touches_tests) while the finding was about the source, so the suite stopped noticing the new bug.
+git reset -q --hard; git clean -fdq
+printf 'def test_c():\n    assert mask("x <!--\\nlink -->") == ""\n' > tests/test_blocks.py
+git add . && git commit -qm "step 02 test" && FXB=$(git rev-parse HEAD)
+cat > "$T/FX-4.md" <<'EOF'
+---
+id: FX-4
+scope: [src/**, tests/**]
+touches_tests: [tests/test_blocks.py]
+where: [src/a.py]
+---
+EOF
+sed -i.bak 's/x <!--/<!--/' tests/test_blocks.py && rm -f tests/test_blocks.py.bak
+out=$("$DF" check-diff "$R" "$FXB" "$T/FX-4.md")
+assert_contains "tests/test_blocks.py" "$out" "fx_changed_test_line_outside_where_flagged"
+assert_contains "severity: critical" "$out" "fx_changed_test_line_is_critical"
+git checkout -q tests/test_blocks.py
+printf 'def test_d():\n    assert mask("a") == "a"\n' >> tests/test_blocks.py
+assert_eq "" "$("$DF" check-diff "$R" "$FXB" "$T/FX-4.md")" "fx_added_test_lines_allowed"
+git checkout -q tests/test_blocks.py
+git mv tests/test_blocks.py tests/test_moved.py
+assert_contains "tests/test_blocks.py" "$("$DF" check-diff "$R" "$FXB" "$T/FX-4.md")" "fx_renamed_test_counts_as_deleted_lines"
+git reset -q --hard
+sed 's/^where:.*/where: [tests\/test_blocks.py:2]/' "$T/FX-4.md" > "$T/FX-5.md"
+sed -i.bak 's/x <!--/<!--/' tests/test_blocks.py && rm -f tests/test_blocks.py.bak
+assert_eq "" "$("$DF" check-diff "$R" "$FXB" "$T/FX-5.md")" "fx_test_named_by_where_may_change"
+git checkout -q tests/test_blocks.py
+
 # a FAIL verdict explained only by a pre-existing finding passes; with a failed hidden check it does not
 G=$(mktemp)
 printf -- '- severity: high\n  where: a.py:1\n  what: old bug\n  evidence: x\n  tags: pre-existing\nS1 PASS - ok\nVERDICT: FAIL - 0 blocking\n' > "$G"

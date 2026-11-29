@@ -314,7 +314,6 @@ grep -q "concurrent" "$ROOT/agents/qa-author.md" && grep -q "partial failure" "$
 grep -q "data integrity" "$ROOT/agents/planner.md" && ok "planner: data integrity is never left out" || bad "planner: data integrity is never left out"
 grep -q "auto mode" "$ROOT/README.md" && grep -qi "usage limit" "$ROOT/README.md" && ok "README: auto mode and usage limits" || bad "README: auto mode and usage limits"
 grep -q "I wrote new commands to start and test your app; they are listed in the details file. Approving lets me run them." "$ROOT/skills/dark-factory/signoff.md" && grep -q "drafted this run, please confirm" "$ROOT/skills/dark-factory/signoff.md" && ok "sign-off: new commands are shown for consent" || bad "sign-off: new commands are shown for consent"
-finish
 
 # v0.3.1 round 1: evaluator findings
 echo "$SO" | grep -q "signoff-details.md" && echo "$SO" | grep -q "Approving lets me run them" && ! echo "$SO" | grep -q "drafted, please confirm" && ok "sign-off: details go to a file; approval confirms start and test" || bad "sign-off: details go to a file; approval confirms start and test"
@@ -350,3 +349,7 @@ grep -q "scenarios/checklist.md" "$RS" && grep -q "qa-author" "$RS" && ok "resum
 grep -q "written after approval from the agreed spec" "$SF" && grep -q "named in the final note" "$SF" && ok "sign-off details: small work's hidden checks come after approval" || bad "sign-off details: small work's hidden checks come after approval"
 grep -q "{RD}/scenarios/checklist.md" "$S" && grep -q "never beside .spec.md." "$ROOT/agents/qa-author.md" && grep -q "<scenarios dir>/checklist.md" "$ROOT/agents/qa-author.md" && ok "qa-author: every output path is inside scenarios/" || bad "qa-author: every output path is inside scenarios/"
 grep -q "never in a worktree a builder may be changing" "$ROOT/agents/qa-author.md" && ok "qa-author: never reads the code being built" || bad "qa-author: never reads the code being built"
+
+# v0.3.1 last round: fix steps never loosen tests
+grep -q "Never reformat, remove or loosen an existing assertion" "$ROOT/agents/builder.md" && grep -q '`where` = the finding'"'"'s `where` files' "$S" && ok "fix steps: builder never loosens assertions; the step carries the finding's where" || bad "fix steps: builder never loosens assertions; the step carries the finding's where"
+finish

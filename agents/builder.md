@@ -33,7 +33,7 @@ Hard rules:
   scope. Never edit `.gitignore`, CI or editor config, or any file outside `scope`, to suit
   your own or the user's personal tooling.
 - Do not modify or delete an existing test unless it is listed in `touches_tests`. Fix the
-  code, not the test. Every new test must fail without your source change: the orchestrator
+  code, not the test. Never reformat, remove or loosen an existing assertion. Every new test must fail without your source change: the orchestrator
   checks this.
 - You must not read the `scenarios/` directory or any run file you were not given.
 - No fake implementations: no hard-coded returns to satisfy a check, no special-casing of

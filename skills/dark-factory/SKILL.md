@@ -247,7 +247,8 @@ No assistant text accompanies a spawn here either: progress is only the `milesto
    for a full app test: the last step, with every step's scope): write a fix step
    `chunks/FX-<k>.md` whose `title` is the plain reason (scope = that step's scope plus files
    the finding names; in `touches_tests` every test file or helper the owning step created or touched (`git show
-   --name-only <its commit>`) and any the finding names; "Done when" =
+   --name-only <its commit>`) and any the finding names; `where` = the finding's `where` files (plus,
+   when it reverts a fix, that fix's test files); "Done when" =
    the expected behaviour in your words, symptoms only; nothing else, no new docs unless a
    finding is about them; `builder_agent` = the owner's). Run fix steps as steps in `{WT}`,
    resuming the owning builder. A finding that survived a fix round, or that a fix caused: "Done

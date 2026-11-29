@@ -412,6 +412,18 @@ EOF
     done
     [ $ok -eq 1 ] || finding critical integrity "$p" "pre-existing test file modified or deleted"
   done
+  # A fix step may only add lines to existing tests, except in a test file its finding's `where` names.
+  case $(basename "$ch") in FX-*) ;; *) return 0;; esac
+  allow=$(fm_get "$ch" where | tr -d '[]' | tr ',' ' ')
+  ( cd "$wt" && git -c core.quotePath=false diff --no-renames --numstat "$base" ) | while IFS="$(printf '\t')" read -r a st p; do
+    [ "$st" != 0 ] || continue   # "-" (binary) counts as changed
+    echo "$p" | grep -Eq "$TEST_RE" || continue
+    ok=0
+    for g in $allow; do
+      case "$p" in "${g%%:*}") ok=1;; esac
+    done
+    [ $ok -eq 1 ] || finding critical integrity "$p" "fix step removed or changed $st existing test line(s) in a file its finding does not name"
+  done
 }
 
 cmd_srchash() { # df srchash <worktree> <base_sha>: hash of every non-test, non-artefact file changed since base
