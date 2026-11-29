@@ -44,7 +44,7 @@ Worked example (a feature, merge with both, not in auto mode):
 What I understood: you want a summary of how many tasks you finished over a date range. This is a new feature (say `build` or `bugfix` if not).
 What I'll do: add the summary to the web page and the command line, with tests for each part.
 What I won't do: change how tasks are created or stored, or add filters or exports.
-When it's done: When everything passes I'll put the change on a review page on GitHub, add it to your project's main version (`main`) once its automatic checks pass, test it again there and tidy up.
+When it's done: When everything passes I'll put the change on a review page on GitHub, add it to your project's main version (`main`) once its automatic checks pass, test it again there, update your folder if it has no unsaved changes, and tidy up.
 How long: about 5-10 minutes. This is a rough range, not a promise. I stop and ask only if it goes past 40 minutes or 16 helpers (a safety limit well above the estimate).
 You will be asked for permission while I work. To walk away, switch to auto mode first (Shift+Tab until it says auto).
 If only minor problems are left at the end, I finish and list them; answer `strict` to stop instead.
