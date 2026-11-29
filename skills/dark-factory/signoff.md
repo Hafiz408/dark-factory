@@ -29,7 +29,7 @@ The ending sentence, chosen by whether `git remote get-url origin` and `gh auth 
 `Recommend abort: <reason>` from a role is the "I recommend stopping" line:
 - `merge` with both: "When everything passes I'll put the change on a review page on GitHub,
   add it to your project's main version (`<target>`) once its automatic checks pass, test it
-  again there and tidy up."
+  again there, update your folder if it has no unsaved changes, and tidy up."
 - `local`, or `merge` without both: "When everything passes I'll add it to your project's main
   version (`<target>`) on this computer if your folder has no unsaved changes and is on it;
   otherwise I leave it in a separate copy for you."
