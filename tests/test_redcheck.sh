@@ -34,4 +34,17 @@ assert_eq "redcheck: new tests pass without the change" "$(cat "$T/out")" "redch
 rc=0; "$DF" redcheck "$R" 0000000000000000000000000000000000000000 'exit 0' >/dev/null 2>&1 || rc=$?
 assert_eq "4" "$rc" "redcheck_infra_exit4: a base that is not found is exit 4, not 1"
 assert_eq "$n0" "$(wts)" "redcheck_cleans_temp_worktree"
+# round 1 feature eval: an editable install in the linked .venv pointed at the worktree, so old-code tests ran new code
+R2=$(mkrepo); cd "$R2" || exit 1
+mkdir -p src tests
+echo 'def add(a, b): return a - b' > src/calc.py; echo .venv > .gitignore
+git add . && git commit -qm "buggy add"; B2=$(git rev-parse HEAD)
+python3 -m venv --without-pip .venv
+sp=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+echo "$(pwd -P)/src" > "$sp/editable.pth"
+echo 'def add(a, b): return a + b' > src/calc.py
+echo 'import calc; assert calc.add(2, 3) == 5' > tests/test_calc.py
+assert_ok "the editable install imports the worktree" .venv/bin/python tests/test_calc.py
+rc=0; "$DF" redcheck "$R2" "$B2" '.venv/bin/python tests/test_calc.py' >"$T/out" 2>/dev/null || rc=$?
+assert_eq "0" "$rc" "redcheck_editable_install_runs_old_code"
 finish

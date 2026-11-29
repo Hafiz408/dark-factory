@@ -433,7 +433,10 @@ cmd_redcheck() { # df redcheck <worktree> <base_sha> <test-command>: 0 when the 
   done
   # A command that names the worktree by absolute path (cd, PYTHONPATH) must run the old-code copy instead.
   cmd=$3; cmd=${cmd//"$(physpath "$wt")"/"$RC_TMP/w"}; cmd=${cmd//"$wt"/"$RC_TMP/w"}
-  if ( cd "$RC_TMP/w" && bash -c "$cmd" ) 1>&2; then echo "redcheck: new tests pass without the change"; return 1; fi
+  # An editable install in a linked .venv points back at the worktree: the old-code copy goes first on PYTHONPATH.
+  # ponytail: Python only (root and src/); Node workspace links and other absolute-path installs are not redirected.
+  local pp="$RC_TMP/w"; [ ! -d "$pp/src" ] || pp="$pp/src:$pp"
+  if ( cd "$RC_TMP/w" && PYTHONPATH="$pp${PYTHONPATH:+:$PYTHONPATH}" bash -c "$cmd" ) 1>&2; then echo "redcheck: new tests pass without the change"; return 1; fi
   echo "redcheck: ok, new tests fail without the change"
 }
 
