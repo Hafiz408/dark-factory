@@ -160,6 +160,7 @@ test-check bug (since fixed). Earlier builds paused 3 of 8 runs, and later trial
 released, paused the bugfix task twice: expect a run to stop and ask now and then. Plain
 Claude ran with permissions skipped, so times are not strictly like for like. Older field
 runs: `docs/evaluation.md`, `docs/field-test.md`.
+All rounds, timings and open problems: [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ## Development
 
