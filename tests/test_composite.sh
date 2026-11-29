@@ -87,6 +87,10 @@ assert_eq "7" "$(run step-end "$id" 01 1 agentA 1200 resume "Fix add")" "step_en
 assert_eq "running" "$("$DF" fm-get "$S" status)" "a risk: high step is not marked PASS yet"
 assert_contains "milestone: [df $id] step 1 of 1 done" "$("$DF" fm-set "$S" status PASS)" "fm-set status PASS on a step prints the step-done milestone"
 assert_eq "" "$("$DF" fm-set "$S" risk high)" "fm-set of another key prints nothing"
+cp "$S" "$rd/chunks/FX-1.md"; "$DF" fm-set "$rd/chunks/FX-1.md" title "Totals were off"; mo=$("$DF" fm-set "$rd/chunks/FX-1.md" status PASS)
+assert_contains "milestone: [df $id] fixed: Totals were off" "$mo" "a fix step's PASS says fixed, not a step count"
+assert_contains "step 1 of 1 done" "$("$DF" fm-set "$S" status PASS)" "fix steps do not count as steps"
+rm "$rd/chunks/FX-1.md"
 "$DF" fm-set "$S" status running
 "$DF" fm-set "$S" risk normal
 # leak
@@ -127,6 +131,7 @@ assert_ok "pre at a cap still stores the hashes (the retro ignores exit 3)" test
 assert_eq "0" "$(run check-start "$id" s1)" "check-start runs"; D=$(dg)
 assert_contains "round: 1 of 3" "$(out)" "check-start prints the round"
 assert_contains "milestone: [df $id] final check, round 1" "$(out)" "check_start_milestone"
+assert_contains "milestone: [df $id] all 1 steps done" "$(out)" "check_start round 1 repeats that every step is done"
 assert_contains "output: $rd/panel/check-r1.md" "$(out)" "check-start prints the output path"
 assert_eq "check:1" "$("$DF" conf-get "$C" stage):$("$DF" conf-get "$C" review_round)" "check-start sets the stage and bumps the round"
 K="$rd/panel/check-r1.md"

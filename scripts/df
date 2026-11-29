@@ -907,17 +907,21 @@ cmd_step_end() { # df step-end <run-id> <step-id> <lane> <agent-id> <tokens> <sp
   fm_set "$st" status PASS
   for f in "$rd"/chunks/*.md; do all=$((all + 1)); [ "$(fm_get "$f" status)" != PASS ] || passed=$((passed + 1)); done
   echo "step-end: PASS step $2 on attempt $a ($passed of $all steps done)$note"
-  step_done "$rd"
+  step_done "$rd" "$st"
 }
-step_done() { # step_done <run-dir>: the step-done milestone, printed wherever a step becomes PASS
+step_done() { # step_done <run-dir> <step file>: the milestone, printed wherever a step becomes PASS; fix steps are not counted as steps
   local f all=0 passed=0
-  for f in "$1"/chunks/*.md; do all=$((all + 1)); [ "$(fm_get "$f" status)" != PASS ] || passed=$((passed + 1)); done
+  case $(basename "$2") in FX-*) echo "milestone: [df $(basename "$1")] fixed: $(fm_get "$2" title)"; return;; esac
+  for f in "$1"/chunks/*.md; do
+    case $(basename "$f") in FX-*) continue;; esac
+    all=$((all + 1)); [ "$(fm_get "$f" status)" != PASS ] || passed=$((passed + 1))
+  done
   echo "milestone: [df $(basename "$1")] step $passed of $all done"
 }
 cmd_fm_set() { # df fm-set <file> <key> <value>: a step set PASS by hand (after a security review) prints its milestone too
   fm_set "$@"
   [ "$2:$3" = status:PASS ] && [ "$(basename "$(dirname "$1")")" = chunks ] || return 0
-  step_done "$(cd "$(dirname "$1")/.." && pwd)"
+  step_done "$(cd "$(dirname "$1")/.." && pwd)" "$1"
 }
 
 e2e_configured() { [ -f "$(state_root)/profile.md" ] && [ -n "$(fm_get "$(state_root)/profile.md" e2e_cmd)" ]; }
@@ -945,6 +949,7 @@ cmd_check_start() { # df check-start <run-id> <session-id>: exit 2 lock held els
   conf_set "$c" check_pass_sha ""; conf_set "$c" accepted_round ""
   mark_epoch "$rd"
   ro_take "$1" "$wt" "$out" # after every write above: they are part of the hash
+  [ "$n" -gt 1 ] || echo "milestone: [df $1] all $(ls "$rd"/chunks/*.md | grep -vc '/FX-') steps done"
   echo "milestone: [df $1] final check, round $n"
   echo "round: $n of $(conf_get "$c" max_review_rounds)"; echo "output: $out"
   [ "$n" -le 1 ] || echo "fix diff: git diff $(conf_get "$c" "check_head_r$((n - 1))")..HEAD"
