@@ -271,6 +271,14 @@ cmd_verdict() { # df verdict <role-output-file>: prints the verdict word, exit 1
   echo "$last" | sed -E 's/^VERDICT: ([A-Z_]+).*/\1/'
 }
 
+scen_ready() { # scen_ready <scenarios-dir>
+  local n have
+  [ -f "$1/checklist.md" ] && [ "$(cmd_verdict "$1/checklist.md" 2>/dev/null)" = PASS ] || return 1
+  n=$(grep -v '^[[:space:]]*$' "$1/checklist.md" | tail -1 | sed -n 's/^VERDICT: PASS - \([0-9][0-9]*\).*/\1/p')
+  have=$(ls "$1"/S*.md 2>/dev/null | wc -l | tr -d ' ')
+  [ "$have" -gt 0 ] && [ "$have" -ge "${n:-1}" ]
+}
+
 # One reading of findings files for the gate and for acceptance, so they never disagree.
 # A medium+ finding without an evidence: line (a failing command, scenario id, or file:line + input) counts as low.
 # mode=count prints "<blocking> <total> <bad severity words> <a VERDICT: FAIL seen>"; mode=list prints each blocking finding (with or without
@@ -937,7 +945,8 @@ cmd_check_start() { # df check-start <run-id> <session-id>: exit 2 lock held els
   cmd_lock "$1" refresh "$2"
   ! ro_blocked "$rd" || return 10
   # Small work writes the hidden checks after sign-off: never check without them.
-  ls "$rd"/scenarios/S*.md >/dev/null 2>&1 || die "check-start: no hidden checks in $rd/scenarios (spawn qa-author, then check-start again)"
+  # Complete means checklist.md ends in PASS and counts no more S*.md than exist: a cut-off qa-author leaves less.
+  scen_ready "$rd/scenarios" || die "check-start: no hidden checks, or only part of them, in $rd/scenarios (spawn qa-author, then check-start again)"
   # A round that started and never ended (a crash, an infra retry) is redone, not counted again.
   n=$(conf_get "$c" check_round_open); case $n in ''|*[!0-9]*) n="";; esac
   r=${n:-$(( $(conf_get "$c" review_round) + 1 ))}

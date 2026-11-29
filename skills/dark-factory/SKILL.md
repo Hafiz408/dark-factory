@@ -188,7 +188,7 @@ lane's first step, when the resume fails, and when `step-end` says it has done 6
 1. `{DF} step-start <id> NN <session-id>` (budget, lock, `base_sha`, `status running`, attempt
    +1) prints the base, attempt, worktree and builder output path. Exit 3: pause at a
    cap. Exit 8: its attempts are used up; df reset it and marked it BLOCKED (go to 4).
-2. The builder (spawn or resume) writes that builder output. `{RD}/scenarios/` holds no `S*.md`
+2. The builder (spawn or resume) writes that builder output. No complete `{RD}/scenarios/checklist.md`
    (small work): in the same message spawn `qa-author` as in plan (never give the builder a
    scenario path or text); wait for both, `post` qa-author on its checklist, then step-end.
 3. `{DF} step-end <id> NN <lane> <agent-id> <tokens> spawn|resume "<title>"` logs the spawn,

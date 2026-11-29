@@ -15,3 +15,4 @@ wave base, set the joined steps `pending`, `serial yes`, interrupts +1, and reru
 
 Each lane runs its step as "One step" in SKILL.md: run `{DF} step-start` for every lane, then
 spawn or resume all the builders in that ONE message, then `{DF} step-end` for each lane.
+Hidden checks not written yet (small work): spawn `qa-author` in that message too, and wait for it.

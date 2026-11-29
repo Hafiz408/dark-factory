@@ -132,6 +132,10 @@ assert_eq "1" "$(run check-start "$id" s1)" "check_start_needs_scenarios: refuse
 assert_contains "no hidden checks" "$(out)" "check-start says the hidden checks are missing"
 assert_eq "build" "$("$DF" conf-get "$C" stage)" "a refused check-start changes nothing"
 printf 'canary: DFC-zzzz9999\n' > "$rd/scenarios/S1.md"
+assert_eq "1" "$(run check-start "$id" s1)" "check_start_needs_checklist: scenarios without a checklist verdict are refused"
+printf 'VERDICT: PASS - 2 scenarios, 0 not executable\n' > "$rd/scenarios/checklist.md"
+assert_eq "1" "$(run check-start "$id" s1)" "check_start_needs_all: fewer scenario files than the checklist counts are refused"
+printf 'VERDICT: PASS - 1 scenarios, 0 not executable\n' > "$rd/scenarios/checklist.md"
 assert_eq "0" "$(run check-start "$id" s1)" "check-start runs"; D=$(dg)
 assert_contains "round: 1 of 3" "$(out)" "check-start prints the round"
 assert_contains "milestone: [df $id] final check, round 1" "$(out)" "check_start_milestone"
