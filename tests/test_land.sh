@@ -236,4 +236,21 @@ printf '# Report\n## What changed\n- c\n## Anything left\n- WITH KNOWN PROBLEMS:
 assert_eq "0" "$(land "$C" "$DF" land "$N" s1 "Add c")" "land with accepted problems listed"
 assert_contains "merged and verified WITH KNOWN PROBLEMS" "$(cat "$T/out")" "land says WITH KNOWN PROBLEMS"
 assert_contains "medium c.txt:1: rare layout" "$(cat "$T/out")" "land lists the known problems"
+
+# after a PR merge the user's own folder is fast-forwarded only when it is clean and on the target
+adv() { echo "$1" > "$M/$1.txt"; git -C "$M" add "$1.txt"; git -C "$M" commit -qm "$1"; git -C "$M" pull -q --no-rebase origin main 2>/dev/null; git -C "$M" push -q origin main; }
+git -C "$C" checkout -q main; git -C "$C" pull -q --ff-only origin main
+F=$(newrun "$C" merge); adv f1
+assert_eq "0" "$(land "$C" "$DF" land "$F" s1 "Add c")" "land_sync_clean: exit 0"
+assert_contains "milestone: [df $F] your folder is up to date" "$(cat "$T/out")" "land_sync_clean: says the folder is up to date"
+assert_eq "$(git -C "$M" rev-parse main)" "$(git -C "$C" rev-parse main)" "land_sync_clean: the folder was fast-forwarded"
+G=$(newrun "$C" merge); adv g1; echo wip > "$C/wip.txt"; before=$(git -C "$C" rev-parse main)
+assert_eq "0" "$(land "$C" "$DF" land "$G" s1 "Add c")" "land_sync_dirty: exit 0"
+assert_contains "milestone: [df $G] your folder was not changed: run git pull to get it" "$(cat "$T/out")" "land_sync_dirty: says to pull"
+assert_eq "$before:wip" "$(git -C "$C" rev-parse main):$(cat "$C/wip.txt")" "land_sync_dirty: folder and its changes untouched"
+rm "$C/wip.txt"
+H=$(newrun "$C" merge); adv h1; echo mine > "$C/mine.txt"; git -C "$C" add mine.txt; git -C "$C" commit -qm mine; before=$(git -C "$C" rev-parse main)
+assert_eq "0" "$(land "$C" "$DF" land "$H" s1 "Add c")" "land_sync_diverged: exit 0"
+assert_contains "your folder was not changed: run git pull to get it" "$(cat "$T/out")" "land_sync_diverged: says to pull"
+assert_eq "$before" "$(git -C "$C" rev-parse main)" "land_sync_diverged: never forced"
 finish
