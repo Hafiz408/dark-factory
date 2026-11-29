@@ -175,7 +175,9 @@ gate, the failing items):
    round alone): `lessons.md` for this repo (`df lessons-set` keeps 30 lines, cuts a line to
    200 bytes without splitting a UTF-8 character, and says on stderr what it dropped)
    (applied to later runs) and `proposals.md` for the plugin (listed, never applied).
-Steps 3 to 5 are one re-entrant `df land <id> <session> "<title>"` call: it stops with one
+After a PR merge `df land` fast-forwards the user's own folder only when it is clean and on
+the target (`--ff-only`, never forced, stashed or reset) and prints whether it did (else: run
+`git pull`). Steps 3 to 5 are one re-entrant `df land <id> <session> "<title>"` call: it stops with one
 plain line and a distinct exit code (2 PR not opened, 3 PR not merged, 4 call again, 5 local
 merge refused, 6 red after the merge, 7 run the full app tests, 8 NOT FIXED, 9 refused: a step
 is not PASS or the head is not the one the final check passed, 11 merged but not re-tested);
@@ -253,7 +255,8 @@ set. The caps are a runaway guard, not the estimate: `max_agents` = max(14, 2x t
 estimate), `budget_seconds` = max(40 min, 3x the high minutes). The check round that re-checks
 an applied fix is exempt from the time cap (not the agent cap), so a healthy run is not left
 unmerged. `df budget` runs before every spawn or resume (the retro ignores it, since a pause runs it) and exits 3
-when a cap is reached; time counts from sign-off (`signoff_at`, as do the metrics seconds); only spawns
+when a cap is reached; time counts from sign-off (`signoff_at`, as do the metrics seconds; the metrics line also
+gives the minutes from the request, `started`); only spawns
 count toward `max_agents` (a resume keeps its agent). The run then pauses; on `resume` the user
 says yes and `df extend` allows half as much again. A new session taking over a dead one credits
 the idle gap since its last lock heartbeat, so downtime never counts; so does the same session

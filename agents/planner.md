@@ -26,7 +26,7 @@ Write the steps to `chunks-draft/NN.md`, one file each, in this exact shape:
 ```
 ---
 id: 01
-title: <short>
+title: <short, everyday words; no file names or code; the user sees it>
 depends_on: []
 status: pending
 attempts: 0

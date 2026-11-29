@@ -45,9 +45,11 @@ Track: decide on intent, not wording. `build` when the repo has no source or the
 new application; `bugfix` when behaviour the product already promises fails; `feature` for
 anything else that adds or changes behaviour. Lower the confidence when two tracks fit.
 
-Questions: at most 8, most blocking first, each answerable in one line, each with a default
+Questions: at most 8 (5 for a new app, 3 for small work), most blocking first, each answerable in one line, each with a default
 so the user can reply "ok". Ask only what changes what gets built. Write for a reader who is
-not technical: plain words, a technical detail in parentheses only when it is needed.
+not technical: everyday words, no code, flags or file names. Technical choices (language,
+library, layout, matching rules) are assumptions in `spec.md`, not questions. Example:
+`1. Should a link to a folder count as working? (default: yes, if the folder exists)`
 Bugfix: the default scope is the root cause for the whole class of inputs that reach the same
 faulty code path, never only the reported pattern.
 `policy`: what the repo's own rules (codebase-fit lens) say about an assistant merging or pushing.

@@ -251,7 +251,7 @@ grep -q "requires-python" "$B" && grep -q "importorskip" "$B" && grep -q "litera
 grep -q "changelog" "$B" && grep -q "issue" "$B" && grep -q "neighbouring entries" "$B" && ok "builder: changelog names the real symbol and the issue" || bad "builder: changelog names the real symbol and the issue"
 grep -q "draft \`{RD}/spec.md\`" "$S" && grep -q "the draft is the spec, no resume" "$S" && grep -q "an \`ok\` needs no second pass" "$RF" && ok "refine: all defaults accepted skips the refiner resume" || bad "refine: all defaults accepted skips the refiner resume"
 grep -q "pass \`model: sonnet\` on every track" "$S" && grep -q "payments, secrets, data deletion" "$S" && grep -q "200 source files" "$S" && ok "plan: planner on sonnet unless risky or large" || bad "plan: planner on sonnet unless risky or large"
-echo "$SO" | grep -q "at most 15 lines, plain words, no YAML" && echo "$SO" | grep -q "Details" && ok "sign-off: short plain first block, then Details" || bad "sign-off: short plain first block, then Details"
+echo "$SO" | grep -q "at most 14 lines, plain words, no YAML" && echo "$SO" | grep -q "Worked example" && echo "$SO" | grep -q "Details" && ok "sign-off: short plain first block, then Details" || bad "sign-off: short plain first block, then Details"
 a=$(echo "$SO" | grep -n "The ending" | head -1 | cut -d: -f1); d=$(echo "$SO" | grep -n "Details" | head -1 | cut -d: -f1); p=$(echo "$SO" | grep -n "verbatim" | head -1 | cut -d: -f1)
 [ -n "$a" ] && [ -n "$d" ] && [ -n "$p" ] && [ "$a" -lt "$d" ] && [ "$d" -lt "$p" ] && ok "sign-off: ending before Details, profile inside Details" || bad "sign-off: ending before Details, profile inside Details"
 grep -q "agent tokens, excluding this conversation" "$SH" && grep -q "agent tokens, excluding this conversation" "$ROOT/scripts/df" && ok "final note: agent tokens labelled" || bad "final note: agent tokens labelled"
@@ -313,11 +313,11 @@ grep -q "input.md" "$K" && grep -q "narrows .input.md." "$C" && sed -n '/^## Che
 grep -q "concurrent" "$ROOT/agents/qa-author.md" && grep -q "partial failure" "$C" && ok "qa-author and check lens: concurrent writers and partial failure" || bad "qa-author and check lens: concurrent writers and partial failure"
 grep -q "data integrity" "$ROOT/agents/planner.md" && ok "planner: data integrity is never left out" || bad "planner: data integrity is never left out"
 grep -q "auto mode" "$ROOT/README.md" && grep -qi "usage limit" "$ROOT/README.md" && ok "README: auto mode and usage limits" || bad "README: auto mode and usage limits"
-grep -q "I wrote new commands to start and test" "$ROOT/skills/dark-factory/signoff.md" && grep -q "drafted this run, please confirm" "$ROOT/skills/dark-factory/signoff.md" && ok "sign-off: new commands are shown for consent" || bad "sign-off: new commands are shown for consent"
+grep -q "I wrote new commands to start and test your app; they are listed in the details file. Approving lets me run them." "$ROOT/skills/dark-factory/signoff.md" && grep -q "drafted this run, please confirm" "$ROOT/skills/dark-factory/signoff.md" && ok "sign-off: new commands are shown for consent" || bad "sign-off: new commands are shown for consent"
 finish
 
 # v0.3.1 round 1: evaluator findings
-echo "$SO" | grep -q "signoff-details.md" && echo "$SO" | grep -q "Approving confirms how I start and test the project" && ! echo "$SO" | grep -q "drafted, please confirm" && ok "sign-off: details go to a file; approval confirms start and test" || bad "sign-off: details go to a file; approval confirms start and test"
+echo "$SO" | grep -q "signoff-details.md" && echo "$SO" | grep -q "Approving lets me run them" && ! echo "$SO" | grep -q "drafted, please confirm" && ok "sign-off: details go to a file; approval confirms start and test" || bad "sign-off: details go to a file; approval confirms start and test"
 grep -q "could not run here (<why>), none failed" "$SH" && grep -q "never the" "$SH" && grep -q "only how many helpers" "$SH" && ok "final note: could-not-run wording, milestone not land line, helper count only" || bad "final note: could-not-run wording, milestone not land line, helper count only"
 grep -q "re-run each leftover finding's evidence at the final commit" "$SH" && grep -q '"still rejected"' "$SH" && ok "report: leftovers re-checked; newly accepted inputs stated with a count" || bad "report: leftovers re-checked; newly accepted inputs stated with a count"
 grep -q "newly accepted" "$ROOT/agents/checker.md" && grep -q "newly accepted" "$S" && grep -q "one fix step even when low" "$S" && ok "differential: newly accepted inputs get one fix" || bad "differential: newly accepted inputs get one fix"
@@ -327,3 +327,11 @@ grep -q "size: small" "$ROOT/agents/refiner.md" && grep -q "At most 3 questions"
 grep -q "README a beginner can follow" "$ROOT/agents/refiner.md" && ok "refiner: a user-facing tool gets a beginner README criterion" || bad "refiner: a user-facing tool gets a beginner README criterion"
 grep -q "Never hard-code a past date" "$ROOT/agents/qa-author.md" && ok "qa-author: dates derived from today" || bad "qa-author: dates derived from today"
 grep -q "unmocked" "$ROOT/agents/builder.md" && ok "builder: one real test per user-facing command" || bad "builder: one real test per user-facing command"
+
+# v0.3.1 round 2: a non-technical reader
+echo "$SO" | grep -q "review page on GitHub" && echo "$SO" | grep -q "your project's main version" && echo "$SO" | grep -q "a safety limit well above the estimate" && ok "sign-off template: plain words for PR, branch and cap" || bad "sign-off template: plain words for PR, branch and cap"
+grep -q "Try it:" "$SH" && grep -q "Undo:" "$SH" && grep -q "from your request" "$SH" && grep -q "Worked example" "$SH" && grep -q "Your folder is up to date" "$SH" && ok "final note: fill-in template with try it, undo, time from the request and the folder line" || bad "final note: fill-in template with try it, undo, time from the request and the folder line"
+grep -q "5 for a new app, 3 when .size: small." "$S" && grep -q "Technical choices" "$ROOT/agents/refiner.md" && ok "questions: at most 5 for a new app, technical choices are assumptions" || bad "questions: at most 5 for a new app, technical choices are assumptions"
+grep -q "never a waiting message" "$S" && grep -q "my questions follow in a few minutes" "$S" && ok "first reply says what happens next; no waiting messages" || bad "first reply says what happens next; no waiting messages"
+grep -q "check its real usage" "$ROOT/agents/qa-author.md" && ok "qa-author: checks an existing command's real usage" || bad "qa-author: checks an existing command's real usage"
+grep -q "no file names or code; the user sees it" "$ROOT/agents/planner.md" && ok "planner: step titles in everyday words" || bad "planner: step titles in everyday words"

@@ -65,7 +65,9 @@ copy, full app tests, never chunk, lens, worktree, e2e or gate. Between sign-off
 note write only milestone lines `[df <id>] <plain event>`: echo every `milestone:` line any df
 command prints, word for word, as soon as it prints (never skip or merge one), plus one for a pause, a stuck step, a PASS you set yourself, and the end. Nothing
 else ("Step 1 is being built now."), before, between or after tool calls, except a stop that
-needs the user; while waiting on a spawn, only the latest milestone line.
+needs the user; while waiting on a spawn, only the latest milestone line. Before sign-off too,
+never a waiting message ("I'm waiting for the first pass"): the only text is the questions,
+the screen, and the one line of Start step 6. No file name or internal term in any of them.
 
 ## Subcommands
 
@@ -94,8 +96,9 @@ and the start of a new run, never on `status`.
    user in one plain line, before any question, that the folder is now a git repository.
 5. Pick a session id once (`s` plus the epoch time) and pass it to every lock command:
    `{DF} lock <id> acquire <session-id>`.
-6. One line to the user: the run id, and that uncommitted files are not included when
-   `dirty.txt` is non-empty.
+6. One line to the user, what happens next and roughly how long: "I'm reading your request and
+   your project; my questions follow in a few minutes." Add "Changes you have not saved in git
+   are left out." when `dirty.txt` is non-empty.
 
 ## Stages
 
@@ -113,7 +116,7 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    small work, `{RD}/plan.md` and `{RD}/chunks-draft/`. Store its id: `{DF} conf-set {RD}/run.conf refiner_agent <id>`.
 3. If its `track` differs from yours or `confidence` is below 0.7, add a question about it.
    `mixed: yes`: ask whether to do the parts as separate runs (queue the rest).
-4. Show the questions (at most 8; at most 3 when `size: small`; each with its default). Wait. Append the answers to
+4. Show the questions (at most 5 for a new app, 3 when `size: small`, 8 otherwise; each with its default). Wait. Append the answers to
    `questions.md`. All defaults (`ok`): the draft is the spec, no resume. Else resume the
    refiner (SendMessage): "The answers are in questions.md. Write `{RD}/spec.md`." Every
    accepted answer is a `(from Qn)` criterion in the spec, unnarrowed (`agents/refiner.md`).

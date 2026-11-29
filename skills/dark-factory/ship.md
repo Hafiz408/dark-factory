@@ -55,7 +55,8 @@ merges locally (`local`, or `merge` without `origin` or `gh`), re-runs `env.comm
 merged result, runs `{DF} finish`, appends `## Time and agents` (the metrics line and the
 estimate) to the report, and after a verified merge removes the working copy and local
 branch and archives the run to `reports/<id>/`. `branch`: nothing is pushed or merged. It
-prints one `land:` line, the metrics line and the report path. Exit codes:
+prints one `land:` line, plain `milestone:` lines (the result; after a PR merge also whether
+your folder was brought up to date: the note repeats it), the metrics line and the report path. Exit codes:
 - 0: done (merged and verified, PR open, or on its branch; a `tidy-up refused` note: fix what
   it says, then `{DF} land` again, which completes the tidy-up). 8: NOT FIXED (a bugfix branch that
   changes no source; nothing shipped): put that line on top of the report.
@@ -83,23 +84,41 @@ The metrics line is the only source of time, agents and tokens. Never compute, r
 estimate these numbers yourself. Then echo the `milestone:` line land printed (never the
 `land:` line) as the last line before the final note.
 
-## 6. Final note (plain words, at most 10 lines, for every reader)
+## 6. Final note (fill in this template, plain words, at most 10 lines, for every reader)
 
-No internal words (land, step-check, gate, sha, lane, round, agent ids). In order:
-- First, when they apply: the NOT FIXED sentence (the problem is still there, what a person
-  must decide), or a red post-merge test.
-- What changed: plain bullets, user-visible behaviour only.
-- Where it is now, from land's `milestone:` line: merged into `<target>` (PR link) with "Say
-  `revert` to undo it", or local with "Say `undo` to move `<target>` back"; or the PR link; or
-  the branch and working copy.
-- How it was checked, one line: "<n> checks passed, tests <before>→<after>, re-tested after
-  merge" (drop the last part when not merged). A check that could not run: "<n> passed, <m>
-  could not run here (<why>), none failed". Any "all" or "every" claim states its scope ("of
-  500 generated cases"), and problems found that were already there are named. A `newly
-  accepted` finding left: "<count> inputs that were refused before are now accepted" (never
-  "still rejected").
-- Time, agents (only how many helpers) from the metrics line, against the estimate. Tokens
-  ("agent tokens, excluding this conversation", "at least ..." or "unknown") stay in the report.
-- A leftover only when the user must act on it.
-- `Full report: <the report path land printed>`.
+Drop a line in `[if ...]` that does not apply. Never use internal words (land, gate, sha, lane,
+round, agents, PR, hidden checks, scenario, differential, faulty, rewritten, slow and load
+tests). Numbers come only from the metrics line and the report.
+
+```
+[if NOT FIXED or the post-merge tests failed] <that first, plain, and what you must decide>
+What you can do now: <the user-visible change, one or two lines>
+Try it: <one concrete action, e.g. a command to type in the project folder>
+Where it is: <from land's milestone line, e.g. "added to your project's main version (`main`): <review page link>">. <land's folder line, e.g. "Your folder is up to date.">
+Checked: <n> checks passed; <m> could not run here (<why>); none failed. Tests <before>→<after>[, re-tested after it was added].
+[if any] Not perfect yet: <in everyday words, also problems that were there before; a `newly accepted` finding: "<count> inputs that were refused before are now accepted">
+[if any] For you to do: <each manual check and how to do it>
+Undo: <"Say `revert` and I'll open a review page that undoes it." | "Say `undo` and I'll move `<target>` back.">
+Time: <time from the metrics line> from your request (<since approval> after you approved; estimate <range>), <n> helpers.
+Full report: <the report path land printed>
+```
+
+"Checked" keeps the form "<n> checks passed, tests <before>→<after>, re-tested after merge"
+in meaning. The part "could not run here (<why>), none failed" only when <m> > 0. Any "all" or "every" claim states its scope ("of 500 tried").
+Never "still rejected". Time, agents (only how many helpers) against the estimate; tokens
+("agent tokens, excluding this conversation", "at least ..." or "unknown") stay in the report.
 Plugin proposals and technical leftovers go only in the report, never in the note.
+
+Worked example:
+
+```
+What you can do now: check a folder of notes for broken links and #anchors; web links too with --external.
+Try it: in your project folder type `python3 mdlinks.py notes` and see one line per broken link.
+Where it is: added to your project's main version (`main`) on this computer. Your folder is up to date.
+Checked: 19 checks passed; 1 could not run here (no internet); none failed. Tests 0→62, re-tested after it was added.
+Not perfect yet: a note that cannot be opened shows an error but does not count as broken.
+For you to do: read the README and check that a beginner could follow it.
+Undo: Say `undo` and I'll move `main` back.
+Time: 31 min from your request (22 min after you approved; estimate 13-26), 6 helpers.
+Full report: /path/to/report.md
+```
