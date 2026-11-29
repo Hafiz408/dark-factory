@@ -160,7 +160,7 @@ words. First block, at most 12 lines, no YAML, file names or tool names:
   `feature` or `build` to change it), what I will do, what I will not do.
 - The ending and why (by whether `git remote get-url origin` and `gh auth status` exit 0,
   never by the URL's look). `merge` with both: "When everything passes I will open a PR into
-  `<target>`, merge it once its checks pass, test again after the merge and tidy up." `local`,
+  `<target>`, merge it once its checks pass, test again after the merge, update your folder if it is clean and on `<target>`, and tidy up." `local`,
   or `merge` without both: "I will merge it into `<target>` on this computer if your folder is
   clean and on `<target>`; otherwise I leave it on `<branch>`." `pr`: "I will open a PR and
   leave the merge to you" (without both: as `branch`). `branch`: "I will leave it on

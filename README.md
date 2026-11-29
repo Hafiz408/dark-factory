@@ -65,7 +65,7 @@ df>  Run r261127-101500-123 started.
 you> 1: one object per line, rest ok
 df>  What I understood: a new feature, `export --json` printing one object per line...
      When everything passes I will open a PR into `main`, merge it once its checks pass,
-     test again after the merge and tidy up.
+     test again after the merge, update your folder if it is clean, and tidy up.
      estimate: 7-14 min, ~6-8 agents. This is a rough range, not a promise.
      cap: up to 16 agents and 42 min. ...
      approve, amend <what>, or abort?

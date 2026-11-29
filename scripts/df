@@ -1077,7 +1077,7 @@ EOF
   local miss=0
   [ ! -f "$rd/spawns.tsv" ] || miss=$(awk -F'\t' '$3 !~ /^[0-9]+$/ { m++ } END { print m+0 }' "$rd/spawns.tsv")
   if [ "$tok" = - ]; then tok="unknown"; elif [ "$miss" -gt 0 ]; then tok="at least $tok (not reported for $miss of $((sp + rs)) agent runs)"; fi # the orchestrator's own tokens are not in spawns.tsv
-  echo "time: $(( ($(date +%s) - $(clock_start "$c") + 30) / 60 )) min from sign-off; agents: $sp started, $rs resumed; agent tokens, excluding this conversation: $tok"
+  echo "time: $(( ($(date +%s) - $(conf_get "$c" started) + 30) / 60 )) min from your request ($(( ($(date +%s) - $(clock_start "$c") + 30) / 60 )) min since approval); agents: $sp started, $rs resumed; agent tokens, excluding this conversation: $tok"
 }
 
 # Parallel builders (off by default). A wave is the pending chunks whose dependencies all
@@ -1459,7 +1459,7 @@ cmd_land() { # df land <run-id> <session-id> <pr-title>
   land_end "$id" "$sess" 0 "" "$r"
 }
 land_end() { # land_end <run-id> <session-id> <exit> <line> [merged|local]: finish, metrics into the report once, after a verified merge clean up; returns <exit>
-  local rd c wt id=$1 m line=$4 rp ec=0 eo ar kp=""
+  local rd c wt id=$1 m line=$4 rp ec=0 eo ar kp="" sy=""
   run_ctx "$id"; ar=$(conf_get "$c" accepted_round) # read before the tidy-up removes the run dir
   [ -z "$ar" ] || kp="known problems, accepted at check round $ar:
 $(known_problems "$rd" "$ar")"
@@ -1470,7 +1470,7 @@ $(known_problems "$rd" "$ar")"
     { printf '\n## Time and agents\n\n%s\n' "$m"; grep '^estimate:' "$rd/log.md" | tail -1 || true; } >> "$rd/report.md"
   rp="$rd/report.md"
   if [ -n "${5:-}" ]; then
-    if [ "$5" = merged ]; then line="done: merged and verified: $(conf_get "$c" pr_url)"
+    if [ "$5" = merged ]; then line="done: merged and verified: $(conf_get "$c" pr_url)"; sy=$(sync_clone "$c")
       eo=$( (cmd_clean "$id" --branch --archive) 2>&1 ) || ec=$?
     else line="done: merged into your folder and verified"
       eo=$( { [ ! -d "$wt" ] || git -C "$(main_root)" worktree remove "$wt"; } &&
@@ -1484,8 +1484,18 @@ $(known_problems "$rd" "$ar")"
       *) line="$line (WITH KNOWN PROBLEMS)";; esac
     echo "land: $line"; printf '%s\n' "$kp"
   else echo "land: $line"; fi
+  [ -z "$sy" ] || echo "milestone: [df $id] $sy"
   echo "$m"; echo "report: $rp"
   return "$3"
+}
+sync_clone() { # sync_clone <run.conf>: after a PR merge, fast-forward the user's own folder only when it is clean and on the target; never forced, stashed or reset
+  local m t
+  m=$(main_root); t=$(ship_target "$1" local 2>/dev/null) &&
+    [ "$(git -C "$m" symbolic-ref -q --short HEAD)" = "$t" ] && [ -z "$(git -C "$m" status --porcelain)" ] &&
+    GIT_TERMINAL_PROMPT=0 git -C "$m" fetch -q origin "+refs/heads/$t:refs/remotes/origin/$t" 2>/dev/null &&
+    git -C "$m" merge -q --ff-only "refs/remotes/origin/$t" >/dev/null 2>&1 &&
+    { echo "your folder is up to date"; return; }
+  echo "your folder was not changed: run git pull to get it"
 }
 known_problems() { # known_problems <run-dir> <round>: the open findings accepted at that round, one line each
   local p="$1/panel/check-r$2" e="$1/panel/e2e-r$2-findings.md"

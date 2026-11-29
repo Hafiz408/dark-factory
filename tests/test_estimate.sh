@@ -58,7 +58,7 @@ printf 'run\ttrack\tchunks\tattempts\treview_rounds\tqa_rounds\tseconds\toutcome
 "$DF" conf-set "$rd/run.conf" status active
 mo=$(df_ metrics "$id")
 assert_contains "; agents: 5 started, 1 resumed; agent tokens, excluding this conversation: at least 43008 (not reported for" "$mo" "metrics_partial_tokens_are_a_floor"
-case $mo in "time: "[0-9]*" min from sign-off; "*) ok "metrics prints minutes from sign-off, the one source for the note";; *) bad "metrics prints minutes from sign-off ($mo)";; esac
+case $mo in "time: "[0-9]*" min from your request ("[0-9]*" min since approval); "*) ok "metrics prints minutes from the request and since approval, the one source for the note";; *) bad "metrics prints minutes from the request and since approval ($mo)";; esac
 assert_eq "run	track	chunks	attempts	review_rounds	qa_rounds	seconds	outcome	spawns	tokens	resumes" "$(head -1 "$SR/metrics.tsv")" "metrics header has spawns, tokens and resumes"
 assert_eq "r0	bugfix	1	1	1	1	600	done" "$(grep '^r0	' "$SR/metrics.tsv")" "an old row is kept as it was"
 assert_contains "	active	5	43008	1" "$(grep "^$id	" "$SR/metrics.tsv")" "metrics_counts_resumes: spawns (rows without kind count), tokens, resumes"
