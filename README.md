@@ -259,8 +259,10 @@ These results were measured on build `cef1097`. The safety fixes made after it a
 | Bugfix | 13 min | about 3 min | developer 8, non-technical 8, unattended 8 |
 | Feature | 22 min | about 4 min | developer 7, non-technical 8, unattended 8 |
 
-All four finished without help after approval; on earlier builds the same tasks paused
-unfinished in 3 of 8 runs. It is slower: plain Claude is usually the better choice for quick
+All four finished with nothing asked after approval; on earlier builds the same tasks paused
+unfinished in 3 of 8 runs. One of the four (Feature) got there only because the run worked around
+a test-check bug on its own (fixed since). Later trial builds, not released, paused the bugfix task
+unfinished twice, so expect a run to stop and ask now and then. It is slower: plain Claude is usually the better choice for quick
 small tasks. Older field runs: `docs/evaluation.md`, `docs/field-test.md`.
 
 ## Troubleshooting
