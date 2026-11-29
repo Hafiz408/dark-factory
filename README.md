@@ -1,100 +1,172 @@
 # Dark Factory
 
-Give it a bug report, feature request, PRD or an idea. It asks only what the repo can't
-answer, you sign off once, then a team of subagents builds, tests and QAs in a loop with nobody
-in the middle. You get a git branch and a report. It never pushes, merges or opens a PR.
+**Say what you want, answer a few questions, approve once, and walk away.** It builds the
+change, checks it, merges it, tests it again and tells you in plain words what happened.
 
-Claude Code plugin. v0.1, open source. macOS, Linux, WSL.
+A Claude Code plugin. v0.3, open source, MIT. macOS, Linux, WSL.
 
-## Install
+## Why use it
+
+Plain Claude Code is faster. Dark Factory is for when you want the whole job finished and
+checked without watching it.
+
+| | Plain Claude Code | Dark Factory |
+|---|---|---|
+| You | steer as it goes | reply twice, then leave |
+| "Done" means | what Claude decides | what you approved before it started |
+| Who checks the work | the one who wrote it | a separate checker, with tests the builder never sees |
+| At the end | changes to review | merged (or left on a branch), re-tested, plain note, undo |
+| Speed | minutes | several times slower, and uses more of your plan |
+
+```mermaid
+flowchart TD
+    A{"Can you say up front what done means?"} -->|"no, still exploring"| P(["Use plain Claude"])
+    A -->|"yes"| B{"A one-line fix or a quick question?"}
+    B -->|"yes"| P
+    B -->|"no"| C{"Want to leave it and come back to a finished result?"}
+    C -->|"no, I want to steer"| P
+    C -->|"yes"| D(["Use Dark Factory"])
+```
+
+It takes a bug report, a feature request, a PRD (a written product spec) or a plain idea.
+It has been tested on small and medium Python projects. Large full-stack apps are not proven:
+give them to it one slice at a time. It does not deploy.
+
+## Quickstart
+
+**You need** [Claude Code](https://claude.com/claude-code) signed in, and **git**. Add **gh**
+(GitHub's command-line tool, `gh auth login`) only if you want pull requests (PRs) on GitHub.
+
+**1. Install**, in your terminal (not inside Claude), in your project folder (an empty folder
+is fine):
 
 ```bash
 claude plugin marketplace add Hafiz408/dark-factory
 claude plugin install dark-factory@dark-factory --scope project
 ```
 
-Try without installing: clone the repo, then `claude --plugin-dir ./dark-factory`.
+Or try it without installing:
+`git clone https://github.com/Hafiz408/dark-factory`, then `claude --plugin-dir ./dark-factory`.
 
-## Use
+**2. Start Claude** (`claude`), then press Shift+Tab until the bottom line says **auto mode**.
+Without it, a run stops at the first permission question while you are away.
+
+**3. Ask**, inside Claude:
 
 ```
-/dark-factory <idea, PRD, ticket text, bug report, or a path>
-/dark-factory list | status [run-id] | resume [run-id] | clean <run-id>
+/dark-factory:dark-factory Add a --json flag to the export command
 ```
 
-You answer one batch of questions (at most 8, each with a default) and approve once. `resume`
-works from a new session: all state is on disk.
+**4. Reply twice.**
 
-## What you get
+| When | Say | What happens |
+|---|---|---|
+| It asks questions | `ok` | Takes every suggested default |
+| | `2: use SQLite` | Changes answer 2, keeps the rest |
+| It shows the plan | `approve` | Starts work; nothing more is asked |
+| | `amend <what>` or `abort` | Adjusts the plan, or stops with nothing built |
+| | `approve, no merge` | Opens the PR and leaves merging to you |
+| | `approve, local` or `approve, branch` | Merges on this computer only, or just leaves a branch |
+| | `approve, strict` | Stops rather than finish with minor problems left |
 
-- **Routed work.** `bugfix`, `feature` or `build` is picked for you and changes how it plans.
-- **A branch `df/<run-id>`** in a separate git worktree, one commit per passing chunk.
-- **`report.md`:** what was built, what was left (with severity), assumptions, and one plain
-  line saying whether the branch is green. A bugfix that changed no source says **NOT FIXED**.
-- **Hands-off QA.** Four parallel read-only reviewers, medium-or-above findings block.
-- **Resume** after a crash, closed laptop or expired login, losing at most one attempt.
+The plan includes a time **estimate** (a rough range, not a promise) and a safety limit. Runs
+take from about ten minutes to an hour. It works in a sibling folder next to your project, so
+your files are untouched until the merge you approved. Keep the computer awake. If your repo's
+rules say assistants must not merge, it leaves the merge to you.
 
 ## How it works
 
+You act only at the two yellow boxes.
+
 ```mermaid
 flowchart LR
-    A([Your request]) --> R[Route]
-    R --> F[Refine<br/>gap questions]
-    F --> P[Plan<br/>chunks + hidden QA scenarios]
-    P --> PF[Preflight<br/>deps, commands, baseline]
-    PF --> S{{Sign-off}}
-    S --> L[[Loop per chunk]]
-    L --> I[Integrate<br/>whole-branch review]
-    I --> O([Branch + report])
-
+    A(["Your request"]) --> Q["Answer questions"]
+    Q --> S["Approve the plan"]
+    S --> B["Build"]
+    B --> C["Independent check"]
+    C -->|"problems: fix"| B
+    C -->|"passes"| M["Merge and test again"]
+    M --> N(["Plain final note"])
     classDef you fill:#fde68a,stroke:#b45309,color:#000
-    class F,S you
+    class Q,S you
 ```
 
-Yellow is where you are asked something. Everything after sign-off is unattended.
+**Behind the scenes**, separate helpers each get only what they need:
 
-Each chunk gets up to three attempts:
+```mermaid
+flowchart LR
+    R["Questions writer"] --> P["Planner"]
+    R --> H["Hidden-test writer"]
+    P --> B["Builder: tests first, then code"]
+    B --> C["Checker"]
+    H -->|"tests the builder never sees"| C
+```
+
+A script, not the AI, enforces the rules: only planned files change, existing tests are left
+alone, new tests must fail without the change, and tests, lint and type checks must pass.
+
+**It does not push through failure.** It tries again, and if still stuck, it stops and tells you:
 
 ```mermaid
 flowchart TD
-    B[Builder<br/>one chunk] --> C[Integrity checks<br/>scope, existing tests untouched,<br/>no leaked scenarios]
-    C --> T[Tester<br/>tests must fail without the change]
-    T --> G{Gate}
-    G -->|clean| Q
-    subgraph Q [QA panel, parallel, read-only]
-        direction LR
-        Q1[Functional<br/>hidden scenarios]
-        Q2[Quality<br/>+ ponytail]
-        Q3[Security]
-        Q4[Impact]
-    end
-    G -->|medium+| N[One merged note,<br/>reset to base]
-    Q -->|medium+| N
-    Q -->|clean| D([Commit: chunk PASS])
-    N -->|attempts 1 to 2| B
-    N -->|attempt 3| X([BLOCKED])
+    S["A step or the final check fails"] --> T{"Tries left?"}
+    T -->|"yes: up to 3 per step, 3 check rounds"| F["Fix and check again"]
+    F --> S
+    T -->|"no, or time limit reached"| L{"Only minor problems after the last check?"}
+    L -->|"yes, and not strict"| D(["Finish and list them first"])
+    L -->|"no"| P(["Pause. Nothing is merged. Say resume"])
 ```
 
-- The planner and the QA author work from the spec independently, so the tests can't be shaped
-  by the implementation.
-- The orchestrator keeps nothing in memory. Run state lives in `../.df-<repo>/<run-id>/`.
-- A guard hook blocks `git push`, deletes outside the worktree and pipe-to-shell during a run.
-  A seat belt, not a sandbox.
+## After the run
 
-## Evidence
+| You want to | Do this |
+|---|---|
+| See what happened | Read the final note; it points to the full report |
+| Undo | Say `revert` (GitHub PR) or `undo` (local merge) |
+| Know why a PR was not merged | The note says: its checks failed or were too slow, and it stays open |
+| See where a run is | `/dark-factory:dark-factory status` |
+| Continue a paused run | `/dark-factory:dark-factory resume` (say `take over` if it says the run is live and no other window is on it) |
+| Tidy up after merging a PR yourself | `/dark-factory:dark-factory sweep` (it never merges) |
+| Drop a run, keep its branch | `/dark-factory:dark-factory clean <run-id>` |
 
-Run on eight real codebases (nine issues) plus two specs built from scratch, across Python, JavaScript, Go and
-Rust (3k to 98k lines; bug, feature and build tracks), each graded by a hidden test the factory
-never saw. One run each; one task did not finish. Every failure
-and what changed because of it is in `docs/evaluation.md` and `docs/field-test.md`.
+If you hit your Claude usage limit, an interactive session carries on after the reset. A
+command-line run (`claude -p`) stops: say `resume` later.
 
-No guarantee of correct output, no sandbox, prompt injection mitigated and not solved, native
-Windows unsupported, each live scenario run once, token cost not measured.
+Everything lives beside your project and is never committed: `../<repo>-df-<run-id>/` (the
+working copy) and `../.df-<repo>/` (plan, checks, log and reports).
+
+## Safety
+
+- Only the plugin's script pushes or merges: no force-push, and never with failing checks.
+- While a run is live it blocks `git push`, risky deletes, download-and-run commands and
+  destructive database commands.
+- **This is a seat belt, not a sandbox.** Claude runs with your permissions, results can be
+  wrong, and prompt injection is reduced, not solved.
+
+## Results, honestly
+
+One run per task against a stand-in for GitHub, on build `cef1097`; scores are AI evaluators'
+ratings out of 10.
+
+| Task | Dark Factory | Plain Claude | Developer / non-technical / unattended |
+|---|---|---|---|
+| Larger spec | 31 min | 5.7 min | 8 / 6 / 8 (both passed 66/66 blind checks) |
+| Newcomer build | 27 min | 77 s | 7 / 7 / 8 |
+| Bugfix | 13 min | about 3 min | 8 / 8 / 8 |
+| Feature | 22 min | about 4 min | 7 / 8 / 8 |
+
+All four finished with nothing asked after approval, one only because the run worked around a
+test-check bug (since fixed). Earlier builds paused 3 of 8 runs, and later trial builds, not
+released, paused the bugfix task twice: expect a run to stop and ask now and then. Plain
+Claude ran with permissions skipped, so times are not strictly like for like. Older field
+runs: `docs/evaluation.md`, `docs/field-test.md`.
+All rounds, timings and open problems: [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ## Development
 
 ```bash
-bash tests/run.sh
+bash tests/run.sh    # full suite; can take several minutes
 ```
 
-Design: `docs/design.md`. Product name is decided before this goes public.
+`skills/dark-factory/` (coordinator instructions), `agents/` (helpers), `scripts/df` (state and
+checks), `hooks/guard.sh` (safety). Design: `docs/design.md`.
