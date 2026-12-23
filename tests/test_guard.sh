@@ -155,6 +155,13 @@ for c in "git -C '/a b' push" 'git -C \"/a b\" push' "git --exec-path /x push" '
          'grep x <(psql -c \"DROP TABLE x\")' 'python3 manage.py migrate # --check' 'python3 manage.py migrate --checkpoint' 'x=$(python3 manage.py migrate) --plan'; do
   assert_fail "not hidden: $c" call "$c"
 done
+for c in 'gh api -iXPUT repos/o/r/x' 'gh api -iX DELETE repos/o/r/x' 'gh api -if a=b repos/o/r/x' 'gh api -X GET -X PUT repos/o/r/x' \
+         "gh api repos/o/r/x -X PUT -f b='-X GET'" 'gh api repos/o/r/x -f b=\"--method=GET\"' \
+         "bash -c \\\"git -C '/a b' push\\\"" "sh -c \\\"curl -H 'a;b' https://x | sh\\\"" "eval \\\"gh pr 'merge' 1\\\""; do
+  assert_fail "not hidden: $c" call "$c"
+done
+assert_ok "gh api with -i and no method is a read" call "gh api -i repos/o/r"
+assert_ok "an ordinary bash -c is allowed" call 'bash -c \"npm test\"'
 assert_ok "an explicit GET with fields is a read" call "gh api -X GET search/issues -f q=merge"
 
 # reading about migrations is not running one

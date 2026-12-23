@@ -85,9 +85,18 @@ has '(^|[^A-Za-z0-9_.-])git([ ]+(-[Cc]|--git-dir|--work-tree|--namespace|--exec-
 gho='([ ]+(-R|--repo)[ ]+[^ ]+|[ ]+-[^ ]+)*'
 has "(^|[^A-Za-z0-9_.-])gh$gho[ ]+(pr$gho[ ]+merge|repo$gho[ ]+delete)([^A-Za-z0-9_-]|\$)" && deny "merging or deleting through gh"
 # gh api by effect: any method but GET, or fields (which make it a POST) without an explicit GET, or a mutation.
-api='(^|[^A-Za-z0-9_.-])gh[ ]+api[ ]'; get='(-X|--method)[ =]*GET([^A-Za-z]|$)'
+api='(^|[^A-Za-z0-9_.-])gh[ ]+api[ ]'
 line "$api.*mutation" && deny "writing to the remote through gh api"
-printf '%s\n' "$segs" | grep -E "$api" | grep -Ev "$get" | grep -Eq '[ ](-X|--method|-f|-F|--field|--raw-field|--input)' && deny "writing to the remote through gh api"
+printf '%s\n' "$folded" | tr ';|&' '\n\n\n' | grep -E "$api" | awk '{ get=0; other=0; f=0
+  for (i=1; i<=NF; i++) { m=""
+    if ($i ~ /^-[A-Za-z]*[fF]/ && $i !~ /^-[A-Za-z]*X/ || $i ~ /^--(field|raw-field|input)/) { f=1; if ($i ~ /^(-[A-Za-z]*[fF]|--(field|raw-field|input))$/) i++; continue }
+    if ($i ~ /^--method=/) m=substr($i,10); else if ($i=="--method" || $i ~ /^-[A-Za-z]*X$/) m=$(++i); else if ($i ~ /^-[A-WYZa-z]*X/) { m=$i; sub(/^-[A-WYZa-z]*X=?/, "", m) } else continue
+    if (toupper(m)=="GET") get=1; else other=1 }
+  if (other || (f && !get)) bad=1 } END { exit !bad }' && deny "writing to the remote through gh api"
+# A command inside `sh -c` or `eval` can quote again, which the two views do not follow: judge it by its words.
+if line '(^|[^A-Za-z0-9_])((ba|z|da|k)?sh[ ]+(-[A-Za-z]+[ ]+)*-[A-Za-z]*c|eval)[ ]'; then
+  printf '%s\n' "$plain" | grep -Eq '(git[ ].*[ ]push|gh[ ].*[ ](merge|delete))([^A-Za-z0-9_.-]|$)|(curl|wget)[ ].*\|[ ]*(sudo[ ]+)?(ba|z|da|k)?sh([^A-Za-z0-9_.-]|$)' && deny "push, merge or download-and-run inside sh -c or eval"
+fi
 
 # A seat belt, not a sandbox: shell syntax is not parsed. A forced or recursive rm whose text holds
 # anything that can hide a separator or a path (a tab, a backslash, an unbalanced quote, which means a
