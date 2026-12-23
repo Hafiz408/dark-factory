@@ -47,4 +47,23 @@ echo 'import calc; assert calc.add(2, 3) == 5' > tests/test_calc.py
 assert_ok "the editable install imports the worktree" .venv/bin/python tests/test_calc.py
 rc=0; "$DF" redcheck "$R2" "$B2" '.venv/bin/python tests/test_calc.py' >"$T/out" 2>/dev/null || rc=$?
 assert_eq "0" "$rc" "redcheck_editable_install_runs_old_code"
+
+# A suite that already fails before the change says nothing about the new tests: judge them file by file.
+R3=$(mkrepo); cd "$R3" || exit 1
+mkdir -p src tests
+echo 'add() { echo $(($1 - $2)); }' > src/calc.sh; echo 'false' > tests/test_old.sh
+git add . && git commit -qm "buggy add, one broken test"; B3=$(git rev-parse HEAD)
+all='for t in tests/test_*.sh; do bash $t || exit 1; done'
+rc3() { local rc=0; "$DF" redcheck "$R3" "$B3" "$all" "bash {file}" >"$T/out" 2>/dev/null || rc=$?; echo "$rc"; }
+echo 'add() { echo $(($1 + $2)); }' > src/calc.sh
+echo 'true' > tests/test_empty.sh
+assert_eq "1" "$(rc3)" "redcheck_empty_test_refused_when_the_suite_already_fails"
+echo '. src/calc.sh; [ "$(add 2 3)" = 5 ]' > "tests/test_a dd.sh"
+assert_eq "0" "$(rc3)" "redcheck_one_file_proves_the_change (a space in its name)"
+assert_contains "tests/test_empty.sh" "$(cat "$T/out")" "redcheck names the new test file that proves nothing"
+rm tests/test_empty.sh "tests/test_a dd.sh"; echo '. src/calc.sh; [ "$(add 2 3)" = 6 ]' > tests/test_wrong.sh
+assert_eq "3" "$(rc3)" "redcheck_unproven_when_no_new_test_file_passes_with_the_change"
+echo '. src/calc.sh; [ "$(add 2 3)" = 5 ]' > tests/test_wrong.sh
+rc=0; "$DF" redcheck "$R3" "$B3" "$all" "bash tests/x" >/dev/null 2>&1 || rc=$?
+assert_eq "4" "$rc" "a one-file command without {file} is refused"
 finish

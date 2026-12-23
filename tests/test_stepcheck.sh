@@ -34,10 +34,26 @@ echo 'bash tests/test_calc.sh' > "$rd/baseline.failing"; step 'no_tests: docs on
 '
 assert_eq "6" "$(sc)" "step_check_judges_baseline_failures"
 rm "$rd/baseline.failing"; step
+# the suite already failed before the run and there is no one-file command: nothing proves the new test
+git -C "$WT" reset -q --hard "$BASE"; mkdir -p "$WT/tests"; echo 'false' > "$WT/tests/test_calc.sh"; echo '# y' >> "$WT/src/calc.sh"
+echo 'bash tests/test_calc.sh' > "$rd/baseline.failing"
+assert_eq "6" "$(sc)" "step_check_unproven_tests_are_judged"
+assert_contains "UNPROVEN" "$(cat "$rd/../out")" "and the line says the new tests are unproven"
+# with one, an empty test is refused even then
+"$DF" conf-set "$C" test_file_cmd 'bash {file}'
+assert_eq "4" "$(sc)" "the one-file command is pinned at sign-off"
+"$DF" profile-pin "$id"
+echo 'true' > "$WT/tests/test_new.sh"
+assert_eq "1" "$(sc)" "step_check_empty_test_refused_on_a_failing_suite"
+"$DF" conf-set "$C" test_file_cmd ''; "$DF" profile-pin "$id"; rm "$rd/baseline.failing"
 # canary leak
 printf 'saw DFC-abc12345\nVERDICT: PASS - ok\n' > "$B"
 assert_eq "5" "$(sc)" "step_check_leak"
 printf 'done\nVERDICT: PASS - ok\n' > "$B"
+# a canary in the code itself, not only in the builder's report
+echo '# DFC-abc12345' >> "$WT/src/calc.sh"
+assert_eq "5" "$(sc)" "step_check_leak_in_the_code"
+git -C "$WT" reset -q --hard "$BASE"
 # commands edited after sign-off are refused
 echo 'true' >> "$rd/env.commands"
 assert_eq "4" "$(sc)" "step_check_refuses_changed_commands"

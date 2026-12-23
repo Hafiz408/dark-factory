@@ -259,7 +259,7 @@ cmd_profile_pin() { # df profile-pin <run-id>: at sign-off, record the profile's
 ship_pin_of() { local a; a=$(conf_get "$1" accept_minor); printf '%s\n%s\n%s\n%s%s' "$(conf_get "$1" ship_mode)" "$(conf_get "$1" ship_base)" "$(conf_get "$1" base_ref)" "${a:+$a
 }" "$(conf_get "$1" max_review_rounds)" | sha; }
 # The commands df step-check runs were shown at sign-off; a role editing them afterwards is refused.
-cmd_pin_of() { { cat "$(dirname "$1")/env.commands" 2>/dev/null || true; conf_get "$1" test_cmd; } | sha; }
+cmd_pin_of() { { cat "$(dirname "$1")/env.commands" 2>/dev/null || true; conf_get "$1" test_cmd; conf_get "$1" test_file_cmd; } | sha; }
 ship_pin_check() { [ "$(conf_get "$1" ship_pin)" = "$(ship_pin_of "$1")" ] || die "$2: ship_mode, ship_base, base_ref or max_review_rounds changed since sign-off (or there was no sign-off)"; }
 # The run's start of unattended time: sign-off, else (a run from before v0.3 pinned it) the start.
 clock_start() { local s; s=$(conf_get "$1" signoff_at); case $s in ''|*[!0-9]*) s=$(conf_get "$1" started);; esac; echo "$s"; }
@@ -412,10 +412,14 @@ cmd_srchash() { # df srchash <worktree> <base_sha>: hash of every non-test, non-
     done | sha )
 }
 
-cmd_redcheck() { # df redcheck <worktree> <base_sha> <test-command>: 0 when the changed tests fail without the other changes; 1 they pass; 2 no tests changed; 4 infra
-  local wt=${1:-} base=${2:-} tests p cmd
+cmd_redcheck() { # df redcheck <worktree> <base_sha> <test-command> [<one-file command with {file}>]
+  # 0 the changed tests fail without the other changes; 1 they pass; 2 no tests changed; 3 unproven: no changed test
+  # file passes with the change under the one-file command; 4 infra. With a one-file command each changed test file
+  # is judged alone, so a suite that already failed cannot make an empty test look like proof.
+  local wt=${1:-} base=${2:-} one=${4:-} tests p cmd f proof=0 empty=""
   infra() { echo "df: redcheck: $*" >&2; exit 4; } # exit 4: redcheck could not run; not a verdict on the tests
-  [ $# -eq 3 ] || infra "usage: df redcheck <worktree> <base_sha> <test-command>"
+  [ $# -eq 3 ] || [ $# -eq 4 ] || infra "usage: df redcheck <worktree> <base_sha> <test-command> [<one-file command>]"
+  case $one in ''|*'{file}'*) ;; *) infra "the one-file command must contain {file}";; esac
   git -C "$wt" rev-parse -q --verify "$base^{commit}" >/dev/null || infra "base $base not found"
   tests=$(changed_files "$wt" "$base" | { grep -E "$TEST_RE" || true; })
   [ -n "$(printf '%s\n' "$tests" | while IFS= read -r p; do [ ! -f "$wt/$p" ] || echo "$p"; done)" ] || { echo "redcheck: no tests changed"; return 2; }
@@ -432,10 +436,27 @@ cmd_redcheck() { # df redcheck <worktree> <base_sha> <test-command>: 0 when the 
     [ -e "$RC_TMP/w/$p" ] || ln -s "$wt/$p" "$RC_TMP/w/$p"
   done
   # A command that names the worktree by absolute path (cd, PYTHONPATH) must run the old-code copy instead.
-  cmd=$3; cmd=${cmd//"$(physpath "$wt")"/"$RC_TMP/w"}; cmd=${cmd//"$wt"/"$RC_TMP/w"}
+  cmd=${one:-$3}; cmd=${cmd//"$(physpath "$wt")"/"$RC_TMP/w"}; cmd=${cmd//"$wt"/"$RC_TMP/w"}
   # An editable install in a linked .venv points back at the worktree: the old-code copy goes first on PYTHONPATH.
   # ponytail: Python only (root and src/); Node workspace links and other absolute-path installs are not redirected.
   local pp="$RC_TMP/w"; [ ! -d "$pp/src" ] || pp="$pp/src:$pp"
+  if [ -n "$one" ]; then
+    # ponytail: judged per file, so one real test still covers an empty one beside it; the checker reads for those.
+    while IFS= read -r p; do
+      [ -n "$p" ] && [ -f "$wt/$p" ] || continue
+      printf -v f %q "$p"
+      ( cd "$wt" && bash -c "${one//"{file}"/$f}" ) </dev/null 1>&2 || continue # a helper, or a failing test: the suite run reports it
+      if ( cd "$RC_TMP/w" && PYTHONPATH="$pp${PYTHONPATH:+:$PYTHONPATH}" bash -c "${cmd//"{file}"/$f}" ) </dev/null 1>&2
+      then empty="$empty$p
+"; else proof=1; fi
+    done <<EOF
+$tests
+EOF
+    [ -z "$empty" ] || printf '%s' "$empty" | sed 's/^/redcheck: passes without the change: /'
+    if [ $proof = 1 ]; then echo "redcheck: ok, new tests fail without the change"; return 0; fi
+    [ -z "$empty" ] || { echo "redcheck: new tests pass without the change"; return 1; }
+    echo "redcheck: unproven, no changed test file passes with the change"; return 3
+  fi
   if ( cd "$RC_TMP/w" && PYTHONPATH="$pp${PYTHONPATH:+:$PYTHONPATH}" bash -c "$cmd" ) 1>&2; then echo "redcheck: new tests pass without the change"; return 1; fi
   echo "redcheck: ok, new tests fail without the change"
 }
@@ -457,7 +478,7 @@ run_cmds() { # run_cmds <run-dir> <worktree> <findings-out> <log>: each env.comm
 }
 
 cmd_step_check() { # df step-check <worktree> <step.md> <builder-output> <findings-out> <commit message>: every mechanical check of one attempt
-  local wt step bout out msg rd c base log leak rc tcmd line bad=0 judge="" n=0 own
+  local wt step bout out msg rd c base log leak rc tcmd one line bad=0 judge="" unproven="" n=0 own
   [ $# -eq 5 ] || die "usage: df step-check <worktree> <step.md> <builder-output> <findings-out> <commit message>"
   wt=$1; step=$2; bout=$3; out=$4; msg=$5; log="${out%.md}.log"
   [ -f "$step" ] || die "step-check: no step file $step"
@@ -465,10 +486,12 @@ cmd_step_check() { # df step-check <worktree> <step.md> <builder-output> <findin
   base=$(fm_get "$step" base_sha)
   git -C "$wt" rev-parse -q --verify "$base^{commit}" >/dev/null || die "step-check: the step has no valid base_sha"
   [ "$(conf_get "$c" cmd_pin)" = "$(cmd_pin_of "$c")" ] || { echo "step-check: env.commands or test_cmd changed since sign-off"; return 4; }
-  tcmd=$(conf_get "$c" test_cmd); : > "$out"; : > "$log"
+  tcmd=$(conf_get "$c" test_cmd); one=$(conf_get "$c" test_file_cmd); : > "$out"; : > "$log"
   ( cmd_check_diff "$wt" "$base" "$step" ) >> "$out" # subshell: check-diff turns globbing off
   if [ -f "$bout" ]; then
-    leak=$(cmd_canary_scan "$rd/scenarios" "$bout")
+    # The builder's report and the files it changed.
+    leak=$(cmd_canary_scan "$rd/scenarios" "$bout"; changed_files "$wt" "$base" | while IFS= read -r line; do
+      [ ! -f "$wt/$line" ] || cmd_canary_scan "$rd/scenarios" "$wt/$line"; done)
     [ -z "$leak" ] || { printf '%s\n' "$leak" >> "$out"; echo "step-check: LEAK a hidden scenario reached the builder ($out)"; return 5; }
   fi
   if [ -z "$(changed_files "$wt" "$base")" ]; then echo "step-check: FAIL nothing changed ($out)"; return 1; fi
@@ -476,7 +499,12 @@ cmd_step_check() { # df step-check <worktree> <step.md> <builder-output> <findin
   own=$(conf_get "$c" worktree)
   if [ -z "$(fm_get "$step" no_tests)" ]; then
     [ -n "$tcmd" ] || { echo "step-check: run.conf has no test_cmd"; return 4; }
-    rc=0; ( cmd_redcheck "$wt" "$base" "${tcmd//"$own"/"$wt"}" ) >>"$log" 2>&1 || rc=$?
+    rc=3; [ -z "$one" ] || { rc=0; ( cmd_redcheck "$wt" "$base" "${tcmd//"$own"/"$wt"}" "${one//"$own"/"$wt"}" ) >>"$log" 2>&1 || rc=$?; }
+    # No verdict file by file: the whole suite decides, unless it already failed before the run and so proves nothing.
+    if [ $rc = 3 ]; then
+      rc=0; ( cmd_redcheck "$wt" "$base" "${tcmd//"$own"/"$wt"}" ) >>"$log" 2>&1 || rc=$?
+      [ $rc -ne 0 ] || ! grep -qxF -- "$tcmd" "$rd/baseline.failing" 2>/dev/null || unproven=1
+    fi
     case $rc in
       0) ;;
       1) cmd=redcheck; finding high correctness "$(basename "$step")" "the new tests pass without the change" >> "$out";;
@@ -487,6 +515,7 @@ cmd_step_check() { # df step-check <worktree> <step.md> <builder-output> <findin
   run_cmds "$rd" "$wt" "$out" "$log"; beat "$rd"
   rc=0; line=$(cmd_gate "$out") || rc=$?
   [ $rc -eq 0 ] || { echo "step-check: FAIL ${line%% *} blocking ($out; command output: $log)"; return 1; }
+  [ -z "$unproven" ] || { echo "step-check: UNPROVEN the suite already failed before the run, so nothing shows the new tests fail without the change${judge:+; JUDGE command(s)$judge also failed}: read $log"; return 6; }
   [ -z "$judge" ] || { echo "step-check: JUDGE command(s)$judge failed, and also failed before the run: read $log"; return 6; }
   echo "step-check: PASS"
 }

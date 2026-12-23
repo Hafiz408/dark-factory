@@ -32,7 +32,7 @@ the v0.3 response:
 | 14 infra retries in 3 runs (roles not writing output) | eval logs | Roles run in the foreground only; prompts end with the exact output path; a missing file is retried, never filled in |
 | No spend limit | runs ran long | Agent and time caps shown at sign-off, enforced before every spawn |
 
-v0.3 has not been re-evaluated yet; the README carries v0.2 numbers only.
+Measured results, per build: `docs/benchmarks.md`.
 
 ## 3. Flow
 
@@ -119,7 +119,9 @@ failed attempt's commit, and counts the attempt; past 3 it resets the step and m
      regenerated, fresh builder).
    - `commit` (logs `commit <sha> <message>` to `log.md`; resume checks the head against these).
    - `redcheck` with `test_cmd`: new tests must fail with the step's source changes reverted
-     (exit 4: infra). A step with no testable behaviour declares `no_tests:`.
+     (exit 4: infra). With `test_file_cmd` (the runner on one `{file}`) each changed test file is
+     judged alone: one must fail on the old code and pass on the new. Without it, a suite that
+     already failed before the run proves nothing: `UNPROVEN`, judged by the orchestrator. A step with no testable behaviour declares `no_tests:`.
    - Every `env.commands` line; a failure is high unless the command also failed before the run
      (`baseline.failing`), which the orchestrator judges. Commands are pinned at sign-off.
 3. `risk: high` (auth, payments, secrets, data deletion, migrations, shell/SQL string
@@ -299,8 +301,11 @@ when safe; `--archive` first copies the audit trail to `reports/<id>/` (no `run.
 - Guard hook (`hooks/guard.sh`), active only while a run lock is fresh: blocks `git push`,
   recursive or forced deletes outside the run's worktrees (quoted targets and `--recursive`/`--force`
   included; an absolute target with a glob, brace or variable is refused; a single temp file
-  goes only when its whole path is literal under `/tmp` or `/var/folders`), pipe-to-shell, and
-  migrations or destructive SQL that don't target a per-run `df_*` database. A seat belt, not a sandbox.
+  goes only when its whole path is literal under `/tmp` or `/var/folders`), merging or remote
+  writes through `gh`, download-and-run, and migrations or destructive SQL that don't target a
+  per-run `df_*` database. It reads only the command, never its description, and guards only
+  sessions that have called `df` (`guard-sessions` beside the run state; all of them until one
+  is known). A seat belt, not a sandbox.
 - Runs under the user's permission mode. The guard hook also records the session's
   `permission_mode` beside the run state, only from a call that runs the plugin's own `df`
   (another session in the same repo cannot overwrite it; fail-open, blocks nothing); `df mode` prints it, and
@@ -311,7 +316,9 @@ when safe; `--archive` first copies the audit trail to `reports/<id>/` (no `run.
   `take over` releases and re-acquires the lock.
 - Secrets are scrubbed on intake. Roles never copy the user's global CLAUDE.md rules into the
   project.
-- The scenario barrier is soft: the canary scan detects leaks rather than preventing them.
+- The hidden checks: the guard refuses the builder, planner and retro any read of the run's
+  `scenarios/` (Read, Grep, Glob, Bash), by the `agent_type` in the hook input. A path built at run
+  time gets past it; the canary scan of the builder's report and changed files is the second line.
 
 ## 11. Layout
 
@@ -323,5 +330,6 @@ lenses/   requirements codebase-fit risk (refiner)  check (checker)  security (r
 tracks/   bugfix feature build
 scripts/df            state, locks, gates, waves, budgets, ship/merge
 hooks/    hooks.json guard.sh
-tests/run.sh          bash test suite for df and the hook
+tests/run.sh          bash test suite for df and the hook (CI runs it on Linux and macOS)
+tests/live.sh         real runs of the fixtures on real models, against plain Claude if asked
 ```

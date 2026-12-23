@@ -1,11 +1,10 @@
 ---
 name: dark-factory
-description: Turn an idea, PRD, BRD, feature request or bug report into tested, merged software. Asks a few questions, gets one sign-off, then builds, checks, merges and re-tests unattended. Also supports list, status, resume, sweep and clean.
+description: Use when the user wants a whole feature, bug fix or small app delivered hands-off from an idea, PRD, ticket or bug report, or to list, check, resume or clean such a run. Not for one-line edits or open-ended exploration.
+disable-model-invocation: true
 ---
 
-# Dark Factory orchestrator
-
-You are the orchestrator. You run in the main session and spawn roles with the Agent tool
+You are the Dark Factory orchestrator. You run in the main session and spawn roles with the Agent tool
 (`dark-factory:<role>`): `refiner`, `planner`, `qa-author`, `builder`, `checker`, `reviewer`,
 `retro`. Roles never spawn roles. Keep no run state in your head: before every step and after
 any long pause, re-read `run.conf` and the step file.
@@ -132,13 +131,13 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
 ### preflight
 1. Detect the stack (per package in a monorepo); install dependencies in `{WT}` (started
    during plan: wait for it, read its output). Write them one per line to `{RD}/install.commands`.
-2. Find the build, test, lint and typecheck commands; write them one per line to
-   `{RD}/env.commands`, each with settings that leave no artefacts (for example
-   `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v`). The one that runs the tests also goes
-   in `{DF} conf-set {RD}/run.conf test_cmd "<command>"`. Run each once, in one Bash call per
-   command: approvals happen now, while the user is here. Install the lint and type tools the
-   project config declares (pre-commit, ruff, mypy, eslint); one that cannot run is said at
-   sign-off as "this check cannot run here". Record a denial or env failure.
+2. Find the build, test, lint and typecheck commands; write them one per line to `{RD}/env.commands`,
+   each leaving no artefacts (`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v`). The one that runs
+   the tests also goes in `{DF} conf-set {RD}/run.conf test_cmd "<command>"`, and the same runner on
+   one test file in `test_file_cmd`, with a literal `{file}` (`python3 -m pytest -q {file}`; try it on
+   one file; leave it unset when the runner cannot take a file). Run each once, in one Bash call per
+   command: approvals happen now, while the user is here. Install the lint and type tools the project
+   declares (pre-commit, ruff, mypy, eslint); say at sign-off "this check cannot run here" for one that cannot.
 3. Run the suite at `root_base_sha`; save to `{RD}/baseline.md`. Failures there are
    pre-existing; each command that fails here goes verbatim on a line of `{RD}/baseline.failing`.
 4. List unmet needs (services, credentials, network). Allocate `DF_PORT_BASE` (a random free
@@ -175,7 +174,7 @@ words. First block, at most 12 lines, no YAML, file names or tool names:
 - The step list exactly as `{DF} steps` printed it; hidden checks: number and titles only
   (never steps); manual checks. Assumptions with sources. How: `plan.md`'s Approach,
   Alternatives considered and Trade-offs, at most ten lines.
-- Commands I will run (`env.commands`), new dependencies, and `{PROFILE}` verbatim on every run
+- Commands I will run (`env.commands`, `test_file_cmd`), new dependencies, and `{PROFILE}` verbatim on every run
   ("drafted, please confirm" when written this run). Nothing in it has run yet. A profile with
   no commands (a new or empty project): one plain line instead, "There is no app to start yet,
   so no full app tests will run."
@@ -213,17 +212,17 @@ lane's first step, when the resume fails, and when `step-end` says it has done 6
    stores the agent ids, runs every mechanical check (scope and test integrity, canary,
    commit, redcheck, each `env.commands` line with `test_cmd` and `baseline.failing`, gate;
    `df step-check` alone does the same) and marks the step PASS. Exit 0: next step.
-   2: blocking. 4: infra (`{DF} pre`, retry the builder, `step-end` again; not an attempt;
-   twice: pause). 5: a canary leaked: `git -C <wt> reset --hard <base_sha>`, regenerate the
-   scenarios with `qa-author`, use a fresh builder. 6: a command that already failed before
-   the run failed again: read its log; only a new failure is a `high` finding added to the
-   checks file; `{DF} gate` it. 7: `risk: high`: spawn `reviewer` with
-   `{PLUGIN}/lenses/security.md`, the step, `<wt>`, `base_sha`, output
-   `panel/NN-a<n>-security.md` (`pre` with `--wt <wt>` and that file, then `post`), then
-   `{DF} gate` over both files (absolute paths). 9: the builder said `TOO_BIG` or `BLOCKED`
-   (see Also). Not blocking after 6 or 7: `{DF} fm-set <step> status PASS`; milestone.
-   Blocking: append one failure note to the step's `## Failure notes` (symptoms only, never
-   scenario text), then step-start again (it undoes the failed commit and keeps the files).
+   2: blocking. 4: infra (`{DF} pre`, retry the builder, `step-end` again; not an attempt; twice:
+   pause). 5: a canary leaked: `git -C <wt> reset --hard <base_sha>`, regenerate the scenarios with
+   `qa-author`, use a fresh builder. 6: a command that already failed before the run failed again: read
+   its log; only a new failure is a `high` finding added to the checks file; `UNPROVEN` is one too,
+   unless the builder's output shows a new test, by name, failing before the change; `{DF} gate` it.
+   7: `risk: high`: spawn `reviewer` with `{PLUGIN}/lenses/security.md`, the step, `<wt>`, `base_sha`,
+   output `panel/NN-a<n>-security.md` (`pre` with `--wt <wt>` and that file, then `post`), then
+   `{DF} gate` over both files (absolute paths). 9: the builder said `TOO_BIG` or `BLOCKED` (see Also).
+   Not blocking after 6 or 7: `{DF} fm-set <step> status PASS`; milestone. Blocking: append one failure
+   note to the step's `## Failure notes` (symptoms only, never scenario text), then step-start again (it
+   undoes the failed commit and keeps the files).
 4. BLOCKED: one re-plan per run: spawn `planner` with the failure notes; set the re-planned
    step `status pending`, `attempts 0` with `{DF} fm-set`. Still BLOCKED: mark
    SKIPPED every step that depends on it, directly or through other steps (repeat until no
