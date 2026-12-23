@@ -42,19 +42,33 @@ done
 # "command" key cannot occur inside a JSON string. Not found: judge the whole input.
 cmd=$(printf '%s' "$input" | sed -nE 's/.*"command"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)
 [ -z "$cmd" ] || input="\"command\":\"$cmd\""
-# plain: the command as typed, without quotes and escapes, one line per ; | & or newline.
-plain=$(printf '%s' "${cmd:-$input}" | sed -e 's/\\\\\\n/ /g' -e 's/\\n/;/g' -e 's/\\t/ /g' -e 's/\\"//g' -e "s/'//g" -e 's/\\\\//g')
-segs=$(printf '%s\n' "$plain" | tr ';|&' '\n\n\n')
+# Two views of it, so quoting hides nothing. plain: quotes and escapes dropped. folded: a quoted string is one
+# word (its spaces and ; | & become _). A rule that matches either view blocks. One line per ; | & or newline in segs.
+typed=$(printf '%s' "${cmd:-$input}" | sed -e 's/\\\\\\n/ /g' -e 's/\\n/;/g' -e 's/\\t/ /g' -e 's/\\"/"/g' -e 's/\\\\/\\/g')
+plain=$(printf '%s' "$typed" | tr -d "\"'\\\\")
+folded=$(printf '%s\n' "$typed" | awk -v sq="'" '{ q=""; o=""
+  for (i=1; i<=length($0); i++) { c=substr($0,i,1)
+    if (c=="\\" && q!=sq) { i++; c=substr($0,i,1); if (c ~ /[ ;|&]/) c="_"; o=o c; continue }
+    if (q=="" && (c=="\"" || c==sq)) { q=c; continue }
+    if (c==q) { q=""; continue }
+    if (q!="" && c ~ /[ ;|&]/) c="_"
+    o=o c }
+  print o }')
+both=$(printf '%s\n%s\n' "$plain" "$folded"); segs=$(printf '%s\n' "$both" | tr ';|&' '\n\n\n')
 has() { printf '%s\n' "$segs" | grep -Eq "$1"; }
+line() { printf '%s\n' "$both" | grep -Eq "$1"; }
 
 deny() { echo "Dark Factory guard: blocked ($1). Use a different approach or ask the user." >&2; exit 2; }
 
 # git push with any git options before it. ponytail: aliases and `git send-pack` are not seen.
-has '(^|[^A-Za-z0-9_.-])git([ ]+(-[Cc]|--git-dir|--work-tree|--namespace)[ ]+[^ ]+|[ ]+-[^ ]+)*[ ]+push([^A-Za-z0-9_.-]|$)' && deny "git push"
+has '(^|[^A-Za-z0-9_.-])git([ ]+(-[Cc]|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env|--attr-source)[ ]+[^ ]+|[ ]+-[^ ]+)*[ ]+push([^A-Za-z0-9_.-]|$)' && deny "git push"
 # Merging or writing to the remote through gh: only `df land` does that, after its checks.
 gho='([ ]+(-R|--repo)[ ]+[^ ]+|[ ]+-[^ ]+)*'
 has "(^|[^A-Za-z0-9_.-])gh$gho[ ]+(pr$gho[ ]+merge|repo$gho[ ]+delete)([^A-Za-z0-9_-]|\$)" && deny "merging or deleting through gh"
-has '(^|[^A-Za-z0-9_.-])gh[ ]+api[ ].*(/pulls/[^ /]+/merge|/merges|/git/refs|mergePullRequest|enablePullRequestAutoMerge)' && deny "writing to the remote through gh api"
+# gh api by effect: any method but GET, or fields (which make it a POST) without an explicit GET, or a mutation.
+api='(^|[^A-Za-z0-9_.-])gh[ ]+api[ ]'; get='(-X|--method)[ =]*GET([^A-Za-z]|$)'
+line "$api.*mutation" && deny "writing to the remote through gh api"
+printf '%s\n' "$segs" | grep -E "$api" | grep -Ev "$get" | grep -Eq '[ ](-X|--method|-f|-F|--field|--raw-field|--input)' && deny "writing to the remote through gh api"
 
 # A seat belt, not a sandbox: shell syntax is not parsed. A forced or recursive rm whose text holds
 # anything that can hide a separator or a path (a tab, a backslash, an unbalanced quote, which means a
@@ -113,10 +127,10 @@ done < <(printf '%s' "$input" | sed 's/\\"//g; s/'"'"'//g; s/\\[nt]/;/g' | grep 
 set +f
 
 sh='([^ ]*/)?(ba|z|da|k)?sh'; stdin='([^ ]*/)?(python[0-9.]*|node|perl|ruby)[ ]*(-[ ]*)?'
-printf '%s\n' "$plain" | grep -Eq "(curl|wget)[^;]*\\|[ ]*(sudo[ ]+)?($sh([^A-Za-z0-9_.-]|\$)|$stdin([;|&]|\$))" && deny "pipe to shell"
-printf '%s\n' "$plain" | grep -Eq "(sh|source|\\.)[ ]+(-c[ ]+)?[<\$]\\([ ]*(curl|wget)" && deny "download and run"
+line "(curl|wget)[^;]*\\|[ ]*(sudo[ ]+)?($sh([^A-Za-z0-9_.-]|\$)|$stdin([;|&]|\$))" && deny "pipe to shell"
+line "(sh|source|\\.)[ ]+(-c[ ]+)?[<\$]\\([ ]*(curl|wget)" && deny "download and run"
 # Reading about a migration (grep, --check, --plan) is not running one.
-risky=$(printf '%s\n' "$segs" | grep -Ev '^[ ]*(grep|rg|git[ ]+(grep|log))[ ][^$`]*$|manage\.py[ ]+migrate[ ].*--(check|plan)')
+risky=$(printf '%s\n' "$segs" | grep -Ev '^[ ]*(grep|rg|git[ ]+(grep|log))[ ][^$`<>()]*$|^[ ]*(python[0-9.]*[ ]+)?[^ ]*manage\.py[ ]+migrate([ ][^#$`<>()]*)?[ ]--(check|plan)([ ][^#$`<>()]*)?$')
 if printf '%s\n' "$risky" | grep -Eqi 'DROP[ ]+(TABLE|DATABASE|SCHEMA)|TRUNCATE[ ]|db:migrate|migrate[ ]+(deploy|up)|manage\.py[ ]+migrate|alembic[ ]+upgrade|prisma[ ]+migrate'; then
   printf '%s\n' "$plain" | grep -Eq 'df_[a-z0-9_]+' || deny "migration or destructive SQL against a non-run database"
 fi

@@ -119,7 +119,9 @@ failed attempt's commit, and counts the attempt; past 3 it resets the step and m
      regenerated, fresh builder).
    - `commit` (logs `commit <sha> <message>` to `log.md`; resume checks the head against these).
    - `redcheck` with `test_cmd`: new tests must fail with the step's source changes reverted
-     (exit 4: infra). A step with no testable behaviour declares `no_tests:`.
+     (exit 4: infra). With `test_file_cmd` (the runner on one `{file}`) each changed test file is
+     judged alone: one must fail on the old code and pass on the new. Without it, a suite that
+     already failed before the run proves nothing: `UNPROVEN`, judged by the orchestrator. A step with no testable behaviour declares `no_tests:`.
    - Every `env.commands` line; a failure is high unless the command also failed before the run
      (`baseline.failing`), which the orchestrator judges. Commands are pinned at sign-off.
 3. `risk: high` (auth, payments, secrets, data deletion, migrations, shell/SQL string
@@ -299,8 +301,11 @@ when safe; `--archive` first copies the audit trail to `reports/<id>/` (no `run.
 - Guard hook (`hooks/guard.sh`), active only while a run lock is fresh: blocks `git push`,
   recursive or forced deletes outside the run's worktrees (quoted targets and `--recursive`/`--force`
   included; an absolute target with a glob, brace or variable is refused; a single temp file
-  goes only when its whole path is literal under `/tmp` or `/var/folders`), pipe-to-shell, and
-  migrations or destructive SQL that don't target a per-run `df_*` database. A seat belt, not a sandbox.
+  goes only when its whole path is literal under `/tmp` or `/var/folders`), merging or remote
+  writes through `gh`, download-and-run, and migrations or destructive SQL that don't target a
+  per-run `df_*` database. It reads only the command, never its description, and guards only
+  sessions that have called `df` (`guard-sessions` beside the run state; all of them until one
+  is known). A seat belt, not a sandbox.
 - Runs under the user's permission mode. The guard hook also records the session's
   `permission_mode` beside the run state, only from a call that runs the plugin's own `df`
   (another session in the same repo cannot overwrite it; fail-open, blocks nothing); `df mode` prints it, and
