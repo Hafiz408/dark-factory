@@ -489,7 +489,9 @@ cmd_step_check() { # df step-check <worktree> <step.md> <builder-output> <findin
   tcmd=$(conf_get "$c" test_cmd); one=$(conf_get "$c" test_file_cmd); : > "$out"; : > "$log"
   ( cmd_check_diff "$wt" "$base" "$step" ) >> "$out" # subshell: check-diff turns globbing off
   if [ -f "$bout" ]; then
-    leak=$(cmd_canary_scan "$rd/scenarios" "$bout")
+    # The builder's report and the files it changed.
+    leak=$(cmd_canary_scan "$rd/scenarios" "$bout"; changed_files "$wt" "$base" | while IFS= read -r line; do
+      [ ! -f "$wt/$line" ] || cmd_canary_scan "$rd/scenarios" "$wt/$line"; done)
     [ -z "$leak" ] || { printf '%s\n' "$leak" >> "$out"; echo "step-check: LEAK a hidden scenario reached the builder ($out)"; return 5; }
   fi
   if [ -z "$(changed_files "$wt" "$base")" ]; then echo "step-check: FAIL nothing changed ($out)"; return 1; fi

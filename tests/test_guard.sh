@@ -177,4 +177,24 @@ as resumed "$DF status"
 assert_fail "a session that resumes the run is guarded too" as resumed "git push"
 assert_fail "and the first one still is" as runner "git push"
 
+
+# The hidden checks: the roles that must not see them cannot open them (hook input names the subagent)
+SR="$(dirname "$R")/.df-$(basename "$R")"; RUN="$SR/$id"
+role() { printf '{"session_id":"runner","agent_type":"%s","tool_name":"%s","tool_input":{%s}}' "$1" "$2" "$3" | "$GUARD" 2>/dev/null; }
+for a in dark-factory:builder dark-factory:planner dark-factory:retro; do
+  assert_fail "$a cannot Read a hidden check" role $a Read "\"file_path\":\"$RUN/scenarios/S1.md\""
+done
+B=dark-factory:builder
+assert_fail "builder cannot Grep the run directory" role $B Grep "\"pattern\":\"x\",\"path\":\"$RUN\""
+assert_fail "builder cannot Glob the hidden checks" role $B Glob "\"pattern\":\"$RUN/scenarios/*\""
+assert_fail "builder cannot cat a hidden check" role $B Bash "\"command\":\"cat $RUN/scenarios/S1.md\""
+assert_fail "builder cannot reach them after a cd" role $B Bash "\"command\":\"cd $RUN && cat scen*/S1.md\""
+assert_ok "builder reads its step file" role $B Read "\"file_path\":\"$RUN/chunks/01.md\""
+assert_ok "builder cats its step file" role $B Bash "\"command\":\"cat $RUN/chunks/01.md\""
+assert_ok "builder greps the spec" role $B Grep "\"pattern\":\"x\",\"path\":\"$RUN/spec.md\""
+assert_ok "a scenarios folder of the project is the builder's to read" role $B Read "\"file_path\":\"$wt/scenarios/a.md\""
+assert_ok "the checker reads the hidden checks" role dark-factory:checker Read "\"file_path\":\"$RUN/scenarios/S1.md\""
+assert_ok "the orchestrator lists them" role "" Bash "\"command\":\"ls $RUN/scenarios\""
+assert_fail "a builder is still held to the other rules" role $B Bash "\"command\":\"git push\""
+
 finish

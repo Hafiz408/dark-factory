@@ -316,7 +316,9 @@ when safe; `--archive` first copies the audit trail to `reports/<id>/` (no `run.
   `take over` releases and re-acquires the lock.
 - Secrets are scrubbed on intake. Roles never copy the user's global CLAUDE.md rules into the
   project.
-- The scenario barrier is soft: the canary scan detects leaks rather than preventing them.
+- The hidden checks: the guard refuses the builder, planner and retro any read of the run's
+  `scenarios/` (Read, Grep, Glob, Bash), by the `agent_type` in the hook input. A path built at run
+  time gets past it; the canary scan of the builder's report and changed files is the second line.
 
 ## 11. Layout
 

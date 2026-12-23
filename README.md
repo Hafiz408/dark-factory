@@ -16,7 +16,7 @@ checked without watching it.
 | "Done" means | what Claude decides | what you approved before it started |
 | Who checks the work | the one who wrote it | a separate checker, with tests the builder never sees |
 | At the end | changes to review | merged (or left on a branch), re-tested, plain note, undo |
-| Speed | minutes | several times slower, and uses more of your plan |
+| Speed | minutes | about 4 to 20 times slower (see Results), and uses more of your plan |
 
 ```mermaid
 flowchart TD
@@ -103,7 +103,8 @@ flowchart LR
 ```
 
 A script, not the AI, enforces the rules: only planned files change, existing tests are left
-alone, new tests must fail without the change, and tests, lint and type checks must pass.
+alone, new tests must fail without the change, and tests, lint and type checks must pass. A hook
+keeps the builder out of the hidden tests, and the builder's code is scanned for leaks from them.
 
 **It does not push through failure.** It tries again, and if still stuck, it stops and tells you:
 
@@ -138,8 +139,10 @@ working copy) and `../.df-<repo>/` (plan, checks, log and reports).
 ## Safety
 
 - Only the plugin's script pushes or merges: no force-push, and never with failing checks.
-- While a run is live it blocks `git push`, risky deletes, download-and-run commands and
-  destructive database commands.
+- While a run is live, its own session cannot `git push`, merge or write through `gh`, delete
+  outside the working copy, download and run a script, or run destructive database commands.
+  Your other Claude sessions in the same project are left alone.
+- It never starts by itself: only when you type the command.
 - **This is a seat belt, not a sandbox.** Claude runs with your permissions, results can be
   wrong, and prompt injection is reduced, not solved.
 
@@ -150,7 +153,7 @@ ratings out of 10.
 
 | Task | Dark Factory | Plain Claude | Developer / non-technical / unattended |
 |---|---|---|---|
-| Larger spec | 31 min | 5.7 min | 8 / 6 / 8 (both passed 66/66 blind checks) |
+| Larger spec | 31 min | 5.7 min | 8 / 6 / 8 (plain Claude: 7 / 8 / not scored; both passed 66/66 blind checks) |
 | Newcomer build | 27 min | 77 s | 7 / 7 / 8 |
 | Bugfix | 13 min | about 3 min | 8 / 8 / 8 |
 | Feature | 22 min | about 4 min | 7 / 8 / 8 |

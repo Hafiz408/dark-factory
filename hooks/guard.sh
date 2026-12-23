@@ -7,6 +7,7 @@ m=$(dirname "$(cd "$g" && pwd)")
 sr="$(dirname "$m")/.df-$(basename "$m")"
 ttl=${DF_LOCK_TTL:-3600}; now=$(date +%s)
 input=$(cat)
+input0=$input
 sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[ ]*:[ ]*"\([^"]*\)".*/\1/p' | head -1)
 
 # Record the session's permission mode for `df mode` (the sign-off screen). Fail-open: never blocks.
@@ -42,6 +43,24 @@ done
 # "command" key cannot occur inside a JSON string. Not found: judge the whole input.
 cmd=$(printf '%s' "$input" | sed -nE 's/.*"command"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)
 [ -z "$cmd" ] || input="\"command\":\"$cmd\""
+# The hidden checks: the roles that must not see them cannot open them. The hook input names the subagent
+# (absent in the main session). ponytail: a deny-list again; a path built at run time is not seen, the canary scan is.
+role=$(printf '%s' "$input0" | sed -n 's/.*"agent_type"[ ]*:[ ]*"\([^"]*\)".*/\1/p' | head -1)
+case $role in dark-factory:builder|dark-factory:planner|dark-factory:retro)
+  hidden() { echo "Dark Factory guard: blocked (the hidden checks are not for this role). Work from the files you were given." >&2; exit 2; }
+  st="/$(basename "$sr")/"
+  field() { printf '%s' "$input0" | sed -nE 's/.*"'"$1"'"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1; }
+  if [ -n "$cmd" ]; then
+    case $cmd in *"$(basename "$sr")"*) printf '%s\n' "$cmd" | grep -Eq 'scen|[*?[]|(^|[^A-Za-z])(find|tree|rg)[ ]|[ ]-[A-Za-z]*[rR]' && hidden;; esac
+  else
+    for k in file_path path pattern; do
+      v=$(field $k); case "$v/" in *"$st"*) case $v in *scenarios*) hidden;; esac
+        [ $k = file_path ] || [ ! -d "$v" ] || hidden;; esac
+    done
+  fi;;
+esac
+[ -n "$cmd" ] || case $input0 in *'"tool_name":"Bash"'*|*'"tool_name": "Bash"'*) ;; *'"tool_name"'*) exit 0;; esac # a file read: nothing else to judge
+
 # Two views of it, so quoting hides nothing. plain: quotes and escapes dropped. folded: a quoted string is one
 # word (its spaces and ; | & become _). A rule that matches either view blocks. One line per ; | & or newline in segs.
 typed=$(printf '%s' "${cmd:-$input}" | sed -e 's/\\\\\\n/ /g' -e 's/\\n/;/g' -e 's/\\t/ /g' -e 's/\\"/"/g' -e 's/\\\\/\\/g')

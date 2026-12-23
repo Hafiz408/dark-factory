@@ -50,6 +50,10 @@ assert_eq "1" "$(sc)" "step_check_empty_test_refused_on_a_failing_suite"
 printf 'saw DFC-abc12345\nVERDICT: PASS - ok\n' > "$B"
 assert_eq "5" "$(sc)" "step_check_leak"
 printf 'done\nVERDICT: PASS - ok\n' > "$B"
+# a canary in the code itself, not only in the builder's report
+echo '# DFC-abc12345' >> "$WT/src/calc.sh"
+assert_eq "5" "$(sc)" "step_check_leak_in_the_code"
+git -C "$WT" reset -q --hard "$BASE"
 # commands edited after sign-off are refused
 echo 'true' >> "$rd/env.commands"
 assert_eq "4" "$(sc)" "step_check_refuses_changed_commands"

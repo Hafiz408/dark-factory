@@ -1,11 +1,10 @@
 ---
 name: dark-factory
-description: Turn an idea, PRD, BRD, feature request or bug report into tested, merged software. Asks a few questions, gets one sign-off, then builds, checks, merges and re-tests unattended. Also supports list, status, resume, sweep and clean.
+description: Use when the user wants a whole feature, bug fix or small app delivered hands-off from an idea, PRD, ticket or bug report, or to list, check, resume or clean such a run. Not for one-line edits or open-ended exploration.
+disable-model-invocation: true
 ---
 
-# Dark Factory orchestrator
-
-You are the orchestrator. You run in the main session and spawn roles with the Agent tool
+You are the Dark Factory orchestrator. You run in the main session and spawn roles with the Agent tool
 (`dark-factory:<role>`): `refiner`, `planner`, `qa-author`, `builder`, `checker`, `reviewer`,
 `retro`. Roles never spawn roles. Keep no run state in your head: before every step and after
 any long pause, re-read `run.conf` and the step file.
@@ -138,7 +137,7 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    one test file in `test_file_cmd`, with a literal `{file}` (`python3 -m pytest -q {file}`; try it on
    one file; leave it unset when the runner cannot take a file). Run each once, in one Bash call per
    command: approvals happen now, while the user is here. Install the lint and type tools the project
-   declares; one that cannot run is said at sign-off as "this check cannot run here". Record a denial.
+   declares (pre-commit, ruff, mypy, eslint); say at sign-off "this check cannot run here" for one that cannot.
 3. Run the suite at `root_base_sha`; save to `{RD}/baseline.md`. Failures there are
    pre-existing; each command that fails here goes verbatim on a line of `{RD}/baseline.failing`.
 4. List unmet needs (services, credentials, network). Allocate `DF_PORT_BASE` (a random free
