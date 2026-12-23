@@ -8,14 +8,15 @@ sr="$(dirname "$m")/.df-$(basename "$m")"
 ttl=${DF_LOCK_TTL:-3600}; now=$(date +%s)
 input=$(cat)
 input0=$input
-sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[ ]*:[ ]*"\([^"]*\)".*/\1/p' | head -1)
+# field <key>: a string value of the hook input, JSON escapes kept. An unescaped key cannot occur inside a JSON string.
+field() { printf '%s' "$input0" | sed -nE 's/.*"'"$1"'"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1; }
+sid=$(field session_id)
 
 # Record the session's permission mode for `df mode` (the sign-off screen). Fail-open: never blocks.
-# The unescaped key only occurs at the top level: inside tool_input its quotes are escaped.
 # Only from a call that runs this plugin's df: another session in the same repo must not overwrite it.
 pd=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd); pp=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P)
 if [ -d "$sr" ] && [ -n "$pd" ] && { case $input in *"$pd/scripts/df"*|*"$pp/scripts/df"*) true;; *) false;; esac; }; then
-  pm=$(printf '%s' "$input" | sed -n 's/.*"permission_mode"[ ]*:[ ]*"\([^"]*\)".*/\1/p' | head -1)
+  pm=$(field permission_mode)
   [ -z "$pm" ] || printf '%s\n' "$pm" > "$sr/permission-mode" 2>/dev/null || true
   # Sessions that call df belong to a run; subagents share their parent's session id.
   [ -z "$sid" ] || grep -qxF -- "$sid" "$sr/guard-sessions" 2>/dev/null || printf '%s\n' "$sid" >> "$sr/guard-sessions" 2>/dev/null || true
@@ -39,22 +40,19 @@ done
 # No id, or no session known yet: guarded.
 [ -z "$sid" ] || [ ! -s "$sr/guard-sessions" ] || grep -qxF -- "$sid" "$sr/guard-sessions" || exit 0
 
-# Judge the command only: a description or path that mentions "git push" is not one. An unescaped
-# "command" key cannot occur inside a JSON string. Not found: judge the whole input.
-cmd=$(printf '%s' "$input" | sed -nE 's/.*"command"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)
+# Judge the command only: a description that mentions "git push" is not one. Not found: judge the whole input.
+cmd=$(field command)
 [ -z "$cmd" ] || input="\"command\":\"$cmd\""
 # The hidden checks: the roles that must not see them cannot open them. The hook input names the subagent
 # (absent in the main session). ponytail: a path a script builds at run time is not seen; the canary scan is behind it.
-role=$(printf '%s' "$input0" | sed -nE 's/^(([^"\\]|\\.|"([^"\\]|\\.)*")*[,{])?[ ]*"agent_type"[ ]*:[ ]*"([^"]*)".*/\4/p' | head -1)
+role=$(field agent_type)
 case $role in dark-factory:builder|dark-factory:planner|dark-factory:retro)
   hidden() { echo "Dark Factory guard: blocked (the hidden checks are not for this role). Work from the files you were given." >&2; exit 2; }
-  field() { printf '%s' "$input0" | sed -nE 's/.*"'"$1"'"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1; }
   # real <path>: absolute, without .., links resolved as far as the path exists
   real() { local p=$1 t=""; case $p in /*) ;; *) p="$PWD/$p";; esac
     while [ ! -d "$p" ] && [ "$p" != / ]; do t="/$(basename "$p")$t"; p=$(dirname "$p"); done; echo "$(cd "$p" && pwd -P)$t"; }
   srp=$(real "$sr")
   if [ -n "$cmd" ]; then
-    v=$(printf '%s' "$cmd" | sed -e 's/\\"//g' -e 's/\\n/;/g' | tr -d "'\\\\")
     # Text that `cat > file` or tee takes from a here-document is written, not run.
     v=$(printf '%s' "$cmd" | sed -e 's/\\"//g' -e "s/'//g" | awk '{ gsub(/\\n/, "\n"); print }' | awk '
       tag!="" { if ($0==tag) tag=""; next }
