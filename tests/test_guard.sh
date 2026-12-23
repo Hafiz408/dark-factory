@@ -217,9 +217,11 @@ assert_ok "builder reads its given files, then globs the working copy" role $B B
 assert_ok "builder greps recursively in the working copy after reading its step" role $B Bash "\"command\":\"cat $RUN/spec.md; grep -rn def src\""
 assert_ok "builder greps . in the working copy after reading its step" role $B Bash "\"command\":\"cat $RUN/spec.md; cd $wt; grep -rn 'x$' .\""
 for c in "cat $RUN/*/S1.md" "R=$RUN; cat \$R/*/S1.md" "R=$RUN; cat \$R/scenarios/S1.md" "cd $RUN; cat */S1.md" "grep -r canary $RUN" "find $RUN -name S1.md" "cd $RUN && grep -r canary ." "ls -R $RUN" \
+         "cd $RUN; cat */*" "cd $RUN && cat sc*/*" "(cd $RUN; cat */*)" "R=$RUN; cd \$R; cat */*" "echo \$(find $RUN -type f)" "/usr/bin/find $RUN -type f" "cat > x <<E\\ncat $RUN/scenarios/S1.md" \
          "cat > x <<E\\nhi\\nE\\ncat $RUN/scenarios/S1.md" "bash <<E\\ncat $RUN/scenarios/S1.md\\nE"; do
   assert_fail "builder still cannot: ${c/$RUN/RUN}" role $B Bash "\"command\":\"$c\""
 done
+assert_ok "builder leaves the run folder, then globs" role $B Bash "\"command\":\"cd $RUN; cat spec.md; cd $wt; cat *.py; grep -rn x .\""
 assert_ok "builder globs the working copy" role $B Glob "\"pattern\":\"**/*.py\""
 assert_ok "builder reads its step file" role $B Read "\"file_path\":\"$RUN/chunks/01.md\""
 assert_ok "builder cats its step file" role $B Bash "\"command\":\"cat $RUN/chunks/01.md\""

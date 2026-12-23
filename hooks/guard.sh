@@ -59,12 +59,17 @@ case $role in dark-factory:builder|dark-factory:planner|dark-factory:retro)
     v=$(printf '%s' "$cmd" | sed -e 's/\\"//g' -e "s/'//g" | awk '{ gsub(/\\n/, "\n"); print }' | awk '
       tag!="" { if ($0==tag) tag=""; next }
       { print }
-      /(^|[;&| ])(cat|tee)[^|;&]*<<-?[A-Za-z_]+/ { tag=$0; sub(/.*<<-?/, "", tag); sub(/[^A-Za-z_].*/, "", tag) }' | tr -d '\\')
+      /(^|[;&| ])(cat|tee)[^|;&<]*<<-?[A-Za-z0-9_]+/ { tag=$0; sub(/.*<<-?/, "", tag); sub(/[^A-Za-z0-9_].*/, "", tag) }
+      END { if (tag!="") print "cat .df-x/scenarios/ # unterminated: refused" }' | tr -d '\\')
     # Naming the run folder: no hidden-check path, no wildcard inside it, no recursive search of it.
     case $v in *.df-*)
       printf '%s\n' "$v" | tr ' \t;|&()<>`=' '\n\n\n\n\n\n\n\n\n\n\n' | grep -Eqi '(^|/)scen[^/]*(/|$)|(\.df-|\$)[^ ]*[*?[]|(^|/)S[0-9*?[]+\.md$' && hidden
-      printf '%s\n' "$v" | tr ';|&' '\n\n\n' | grep -E '(^|[ ])(find|tree|rg|(grep|ls)[ ](.*[ ])?-[A-Za-z]*[rR][A-Za-z]*)[ ]' | grep -Eq '\.df-|\$[A-Za-z{]' && hidden
-      printf '%s\n' "$v" | grep -Eq 'cd[ ]+[^ ;|&]*(\.df-|\$)[^;|&]*[;|&].*(find|tree|rg|(grep|ls)[ ](.*[ ])?-[A-Za-z]*[rR][A-Za-z]*)([ ]|$)' && hidden;; esac
+      printf '%s\n' "$v" | tr ';|&' '\n\n\n' | grep -E '(^|[^A-Za-z0-9_.-])(find|tree|rg|(grep|ls)[ ](.*[ ])?-[A-Za-z]*[rR][A-Za-z]*)[ ]' | grep -Eq '\.df-|\$[A-Za-z{]' && hidden
+      # After a cd into it, until the next cd: no wildcard and no recursive search either.
+      printf '%s\n' "$v" | tr ';|&()`' '\n\n\n\n\n\n' | awk '
+        /^[ ]*(cd|pushd)[ ]/ { inside = ($2 ~ /\.df-/ || $2 ~ /^\$(R|RD|RUN|run|rd)/); next }
+        inside && (/[*?[]/ || /(^|[ \/])(find|tree|rg)([ ]|$)/ || /(^|[ \/])(grep|ls)[ ](.*[ ])?-[A-Za-z]*[rR]/) { bad=1 }
+        END { exit !bad }' && hidden;; esac
     # a recursive search that starts above the working copy
     printf '%s\n' "$v" | grep -Eq '(^|[^A-Za-z])(grep[ ].*-[A-Za-z]*[rR]|find|tree|rg|ls[ ].*-[A-Za-z]*R)[^;|&]*[ ](\.\./?|(\.\./)+\.\.|/|~/?)([ ;|&]|$)' && hidden
   else
