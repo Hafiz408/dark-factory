@@ -162,7 +162,10 @@ for c in 'gh api -iXPUT repos/o/r/x' 'gh api -iX DELETE repos/o/r/x' 'gh api -if
 done
 assert_ok "gh api with -i and no method is a read" call "gh api -i repos/o/r"
 assert_ok "an ordinary bash -c is allowed" call 'bash -c \"npm test\"'
-assert_ok "an explicit GET with fields is a read" call "gh api -X GET search/issues -f q=merge"
+assert_ok "gh api read with a query string allowed" call "gh api search/issues?q=merge --jq .items"
+for c in 'bash -c \"gh api -X PUT repos/o/r/x\"' 'x=\"$(gh api -X DELETE repos/o/r/x)\"' "bash -o pipefail -c \\\"git -C '/a b' push\\\""; do
+  assert_fail "not hidden: $c" call "$c"
+done
 
 # reading about migrations is not running one
 for c in 'grep -rn \"truncate text\" src' 'rg \"DROP TABLE\" db' 'python3 manage.py migrate --check' 'python3 manage.py migrate --plan'; do
@@ -196,6 +199,19 @@ assert_fail "builder cannot Grep the run directory" role $B Grep "\"pattern\":\"
 assert_fail "builder cannot Glob the hidden checks" role $B Glob "\"pattern\":\"$RUN/scenarios/*\""
 assert_fail "builder cannot cat a hidden check" role $B Bash "\"command\":\"cat $RUN/scenarios/S1.md\""
 assert_fail "builder cannot reach them after a cd" role $B Bash "\"command\":\"cd $RUN && cat scen*/S1.md\""
+assert_fail "builder cannot Grep from a parent folder" role $B Grep "\"pattern\":\"x\",\"path\":\"$(dirname "$SR")\""
+assert_fail "builder cannot Grep a parent folder by a relative path" role $B Grep "\"pattern\":\"x\",\"path\":\"..\""
+assert_fail "builder cannot aim a Grep glob at them" role $B Grep "\"pattern\":\"x\",\"glob\":\"../.df-*/**/scenarios/*\""
+assert_fail "builder cannot Glob upwards" role $B Glob "\"pattern\":\"../**/S1.md\""
+assert_fail "builder cannot Read through .." role $B Read "\"file_path\":\"$RUN/chunks/../scenarios/S1.md\""
+assert_fail "builder cannot Write a hidden check" role $B Write "\"file_path\":\"$RUN/scenarios/S1.md\",\"content\":\"x\""
+assert_fail "builder cannot Edit a hidden check" role $B Edit "\"file_path\":\"$RUN/scenarios/S1.md\""
+assert_fail "builder cannot quote its way there" role $B Bash "\"command\":\"cat $RUN/sce'n'arios/S1.md\""
+assert_fail "builder cannot search the parent folder from the shell" role $B Bash "\"command\":\"grep -r canary ..\""
+assert_ok "builder writes its report" role $B Write "\"file_path\":\"$RUN/panel/01-a1-builder.md\",\"content\":\"about scenarios/ and $RUN/scenarios\""
+assert_ok "builder greps the working copy" role $B Grep "\"pattern\":\"\\\\.\\\\./x\",\"path\":\"$wt\",\"glob\":\"**/*.py\""
+assert_ok "builder greps its own folder" role $B Bash "\"command\":\"grep -r def src\""
+assert_ok "builder globs the working copy" role $B Glob "\"pattern\":\"**/*.py\""
 assert_ok "builder reads its step file" role $B Read "\"file_path\":\"$RUN/chunks/01.md\""
 assert_ok "builder cats its step file" role $B Bash "\"command\":\"cat $RUN/chunks/01.md\""
 assert_ok "builder greps the spec" role $B Grep "\"pattern\":\"x\",\"path\":\"$RUN/spec.md\""

@@ -44,19 +44,31 @@ done
 cmd=$(printf '%s' "$input" | sed -nE 's/.*"command"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)
 [ -z "$cmd" ] || input="\"command\":\"$cmd\""
 # The hidden checks: the roles that must not see them cannot open them. The hook input names the subagent
-# (absent in the main session). ponytail: a deny-list again; a path built at run time is not seen, the canary scan is.
-role=$(printf '%s' "$input0" | sed -n 's/.*"agent_type"[ ]*:[ ]*"\([^"]*\)".*/\1/p' | head -1)
+# (absent in the main session). ponytail: a path a script builds at run time is not seen; the canary scan is behind it.
+role=$(printf '%s' "$input0" | sed -nE 's/^(([^"\\]|\\.|"([^"\\]|\\.)*")*[,{])?[ ]*"agent_type"[ ]*:[ ]*"([^"]*)".*/\4/p' | head -1)
 case $role in dark-factory:builder|dark-factory:planner|dark-factory:retro)
   hidden() { echo "Dark Factory guard: blocked (the hidden checks are not for this role). Work from the files you were given." >&2; exit 2; }
-  st="/$(basename "$sr")/"
   field() { printf '%s' "$input0" | sed -nE 's/.*"'"$1"'"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1; }
+  # real <path>: absolute, without .., links resolved as far as the path exists
+  real() { local p=$1 t=""; case $p in /*) ;; *) p="$PWD/$p";; esac
+    while [ ! -d "$p" ] && [ "$p" != / ]; do t="/$(basename "$p")$t"; p=$(dirname "$p"); done; echo "$(cd "$p" && pwd -P)$t"; }
+  srp=$(real "$sr")
   if [ -n "$cmd" ]; then
-    case $cmd in *"$(basename "$sr")"*) printf '%s\n' "$cmd" | grep -Eq 'scen|[*?[]|(^|[^A-Za-z])(find|tree|rg)[ ]|[ ]-[A-Za-z]*[rR]' && hidden;; esac
+    v=$(printf '%s' "$cmd" | sed -e 's/\\"//g' -e 's/\\n/;/g' | tr -d "'\\\\")
+    case $v in *.df-*) printf '%s\n' "$v" | grep -Eqi 'scen|[*?[]|(^|[^A-Za-z])(find|tree|rg)[ ]|[ ]-[A-Za-z]*[rR]' && hidden;; esac
+    # a recursive search that starts above the working copy
+    printf '%s\n' "$v" | grep -Eq '(^|[^A-Za-z])(grep[ ].*-[A-Za-z]*[rR]|find|tree|rg|ls[ ].*-[A-Za-z]*R)[^;|&]*[ ](\.\./?|(\.\./)+\.\.|/|~/?)([ ;|&]|$)' && hidden
   else
-    for k in file_path path pattern; do
-      v=$(field $k); case "$v/" in *"$st"*) case $v in *scenarios*) hidden;; esac
-        [ $k = file_path ] || [ ! -d "$v" ] || hidden;; esac
-    done
+    v=$(field file_path)
+    if [ -n "$v" ]; then case "$(real "$v")/" in "$srp"/*/[sS][cC][eE][nN][aA][rR][iI][oO][sS]/*) hidden;; esac
+    else # Grep, Glob: the folder searched, down to the first wildcard, must not hold the run state or lie inside it
+      base=$(field path); base=${base:-$PWD}; g=$(field glob); case $input0 in *'"Glob"'*) g=$(field pattern);; esac
+      case $g in /*) base=$g;; ?*) base="$base/$g";; esac
+      case $base in *[*?[{]*) base=${base%%[*?[\{]*}; base="${base%/*}/";; esac
+      b=$(real "$base")
+      if [ ! -f "$b" ]; then case "$srp/" in "${b%/}"/*) hidden;; esac; fi
+      case "$b/" in "$srp"/*) [ ! -d "$b" ] || hidden; case $b in */[sS]cenarios/*) hidden;; esac;; esac
+    fi
   fi;;
 esac
 [ -n "$cmd" ] || case $input0 in *'"tool_name":"Bash"'*|*'"tool_name": "Bash"'*) ;; *'"tool_name"'*) exit 0;; esac # a file read: nothing else to judge
@@ -84,17 +96,10 @@ has '(^|[^A-Za-z0-9_.-])git([ ]+(-[Cc]|--git-dir|--work-tree|--namespace|--exec-
 # Merging or writing to the remote through gh: only `df land` does that, after its checks.
 gho='([ ]+(-R|--repo)[ ]+[^ ]+|[ ]+-[^ ]+)*'
 has "(^|[^A-Za-z0-9_.-])gh$gho[ ]+(pr$gho[ ]+merge|repo$gho[ ]+delete)([^A-Za-z0-9_-]|\$)" && deny "merging or deleting through gh"
-# gh api by effect: any method but GET, or fields (which make it a POST) without an explicit GET, or a mutation.
-api='(^|[^A-Za-z0-9_.-])gh[ ]+api[ ]'
-line "$api.*mutation" && deny "writing to the remote through gh api"
-printf '%s\n' "$folded" | tr ';|&' '\n\n\n' | grep -E "$api" | awk '{ get=0; other=0; f=0
-  for (i=1; i<=NF; i++) { m=""
-    if ($i ~ /^-[A-Za-z]*[fF]/ && $i !~ /^-[A-Za-z]*X/ || $i ~ /^--(field|raw-field|input)/) { f=1; if ($i ~ /^(-[A-Za-z]*[fF]|--(field|raw-field|input))$/) i++; continue }
-    if ($i ~ /^--method=/) m=substr($i,10); else if ($i=="--method" || $i ~ /^-[A-Za-z]*X$/) m=$(++i); else if ($i ~ /^-[A-WYZa-z]*X/) { m=$i; sub(/^-[A-WYZa-z]*X=?/, "", m) } else continue
-    if (toupper(m)=="GET") get=1; else other=1 }
-  if (other || (f && !get)) bad=1 } END { exit !bad }' && deny "writing to the remote through gh api"
+# gh api: a plain read only. Any method or field flag, or a mutation, is refused, an explicit GET too: a read can use ?q=.
+line '(^|[^A-Za-z0-9_.-])gh[ ]+api[ ](.*[ ])?(-[A-Za-z]*[XfF]|--(method|field|raw-field|input)|.*mutation)' && deny "gh api with a method or fields; for a read use a plain URL with ?name=value"
 # A command inside `sh -c` or `eval` can quote again, which the two views do not follow: judge it by its words.
-if line '(^|[^A-Za-z0-9_])((ba|z|da|k)?sh[ ]+(-[A-Za-z]+[ ]+)*-[A-Za-z]*c|eval)[ ]'; then
+if line '(^|[^A-Za-z0-9_])((ba|z|da|k)?sh[ ]+(.*[ ])?-[A-Za-z]*c|eval)[ ]'; then
   printf '%s\n' "$plain" | grep -Eq '(git[ ].*[ ]push|gh[ ].*[ ](merge|delete))([^A-Za-z0-9_.-]|$)|(curl|wget)[ ].*\|[ ]*(sudo[ ]+)?(ba|z|da|k)?sh([^A-Za-z0-9_.-]|$)' && deny "push, merge or download-and-run inside sh -c or eval"
 fi
 

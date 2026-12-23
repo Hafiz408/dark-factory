@@ -99,7 +99,7 @@ done
 assert_eq "true" "$(fm "$ROOT/skills/dark-factory/SKILL.md" disable-model-invocation)" "SKILL.md: starts only when the user asks (it can merge)"
 case "$(fm "$ROOT/skills/dark-factory/SKILL.md" description)" in "Use when"*) ok "SKILL.md: description says when to use it";; *) bad "SKILL.md: description says when to use it";; esac
 assert_ok "LICENSE exists, as plugin.json declares" grep -q "MIT License" "$ROOT/LICENSE"
-grep -q '"matcher": "Bash|Read|Grep|Glob"' "$ROOT/hooks/hooks.json" && ok "the guard sees file reads too" || bad "the guard sees file reads too"
+grep -q '"matcher": "Bash|Read|Grep|Glob|Write|Edit"' "$ROOT/hooks/hooks.json" && ok "the guard sees file reads too" || bad "the guard sees file reads too"
 # Validator finding: an unquoted ${CLAUDE_PLUGIN_ROOT} splits on a space and the guard never runs
 python3 - "$ROOT/hooks/hooks.json" <<'PY' && ok "hook command quotes the plugin root" || bad "hook command quotes the plugin root"
 import json,sys
