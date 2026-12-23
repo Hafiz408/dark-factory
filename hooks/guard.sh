@@ -7,6 +7,7 @@ m=$(dirname "$(cd "$g" && pwd)")
 sr="$(dirname "$m")/.df-$(basename "$m")"
 ttl=${DF_LOCK_TTL:-3600}; now=$(date +%s)
 input=$(cat)
+sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[ ]*:[ ]*"\([^"]*\)".*/\1/p' | head -1)
 
 # Record the session's permission mode for `df mode` (the sign-off screen). Fail-open: never blocks.
 # The unescaped key only occurs at the top level: inside tool_input its quotes are escaped.
@@ -15,6 +16,8 @@ pd=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd); pp=$(cd "$(dirname "$0")/.." 2
 if [ -d "$sr" ] && [ -n "$pd" ] && { case $input in *"$pd/scripts/df"*|*"$pp/scripts/df"*) true;; *) false;; esac; }; then
   pm=$(printf '%s' "$input" | sed -n 's/.*"permission_mode"[ ]*:[ ]*"\([^"]*\)".*/\1/p' | head -1)
   [ -z "$pm" ] || printf '%s\n' "$pm" > "$sr/permission-mode" 2>/dev/null || true
+  # Sessions that call df belong to a run; subagents share their parent's session id.
+  [ -z "$sid" ] || grep -qxF -- "$sid" "$sr/guard-sessions" 2>/dev/null || printf '%s\n' "$sid" >> "$sr/guard-sessions" 2>/dev/null || true
 fi
 
 # Active when at least one run has a lock whose heartbeat is fresh (a corrupt heartbeat counts as
@@ -31,11 +34,27 @@ for lf in "$sr"/*/lock; do
   fi
 done
 [ "$active" = 1 ] || exit 0
+# Another session in the same repo, one that never called df, is not the run's business.
+# No id, or no session known yet: guarded.
+[ -z "$sid" ] || [ ! -s "$sr/guard-sessions" ] || grep -qxF -- "$sid" "$sr/guard-sessions" || exit 0
+
+# Judge the command only: a description or path that mentions "git push" is not one. An unescaped
+# "command" key cannot occur inside a JSON string. Not found: judge the whole input.
+cmd=$(printf '%s' "$input" | sed -nE 's/.*"command"[ ]*:[ ]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)
+[ -z "$cmd" ] || input="\"command\":\"$cmd\""
+# plain: the command as typed, without quotes and escapes, one line per ; | & or newline.
+plain=$(printf '%s' "${cmd:-$input}" | sed -e 's/\\\\\\n/ /g' -e 's/\\n/;/g' -e 's/\\t/ /g' -e 's/\\"//g' -e "s/'//g" -e 's/\\\\//g')
+segs=$(printf '%s\n' "$plain" | tr ';|&' '\n\n\n')
+has() { printf '%s\n' "$segs" | grep -Eq "$1"; }
 
 deny() { echo "Dark Factory guard: blocked ($1). Use a different approach or ask the user." >&2; exit 2; }
 
-# git push, including `git -C <dir> push` and `git --no-pager push`
-echo "$input" | grep -Eq 'git[ ]+([^|;&"]*[ ])?push([ "]|\\|$)' && deny "git push"
+# git push with any git options before it. ponytail: aliases and `git send-pack` are not seen.
+has '(^|[^A-Za-z0-9_.-])git([ ]+(-[Cc]|--git-dir|--work-tree|--namespace)[ ]+[^ ]+|[ ]+-[^ ]+)*[ ]+push([^A-Za-z0-9_.-]|$)' && deny "git push"
+# Merging or writing to the remote through gh: only `df land` does that, after its checks.
+gho='([ ]+(-R|--repo)[ ]+[^ ]+|[ ]+-[^ ]+)*'
+has "(^|[^A-Za-z0-9_.-])gh$gho[ ]+(pr$gho[ ]+merge|repo$gho[ ]+delete)([^A-Za-z0-9_-]|\$)" && deny "merging or deleting through gh"
+has '(^|[^A-Za-z0-9_.-])gh[ ]+api[ ].*(/pulls/[^ /]+/merge|/merges|/git/refs|mergePullRequest|enablePullRequestAutoMerge)' && deny "writing to the remote through gh api"
 
 # A seat belt, not a sandbox: shell syntax is not parsed. A forced or recursive rm whose text holds
 # anything that can hide a separator or a path (a tab, a backslash, an unbalanced quote, which means a
@@ -93,8 +112,12 @@ while IFS= read -r seg; do
 done < <(printf '%s' "$input" | sed 's/\\"//g; s/'"'"'//g; s/\\[nt]/;/g' | grep -oE 'rm([ ]+-[-a-zA-Z]+)+[ ]+[^;&|"]*')
 set +f
 
-echo "$input" | grep -Eq '(curl|wget)[^|]*\|[ ]*(sudo[ ]+)?(ba|z)?sh' && deny "pipe to shell"
-if echo "$input" | grep -Eqi 'DROP[ ]+(TABLE|DATABASE|SCHEMA)|TRUNCATE[ ]|db:migrate|migrate[ ]+(deploy|up)|manage\.py[ ]+migrate|alembic[ ]+upgrade|prisma[ ]+migrate'; then
-  echo "$input" | grep -Eq 'df_[a-z0-9_]+' || deny "migration or destructive SQL against a non-run database"
+sh='([^ ]*/)?(ba|z|da|k)?sh'; stdin='([^ ]*/)?(python[0-9.]*|node|perl|ruby)[ ]*(-[ ]*)?'
+printf '%s\n' "$plain" | grep -Eq "(curl|wget)[^;]*\\|[ ]*(sudo[ ]+)?($sh([^A-Za-z0-9_.-]|\$)|$stdin([;|&]|\$))" && deny "pipe to shell"
+printf '%s\n' "$plain" | grep -Eq "(sh|source|\\.)[ ]+(-c[ ]+)?[<\$]\\([ ]*(curl|wget)" && deny "download and run"
+# Reading about a migration (grep, --check, --plan) is not running one.
+risky=$(printf '%s\n' "$segs" | grep -Ev '^[ ]*(grep|rg|git[ ]+(grep|log))[ ][^$`]*$|manage\.py[ ]+migrate[ ].*--(check|plan)')
+if printf '%s\n' "$risky" | grep -Eqi 'DROP[ ]+(TABLE|DATABASE|SCHEMA)|TRUNCATE[ ]|db:migrate|migrate[ ]+(deploy|up)|manage\.py[ ]+migrate|alembic[ ]+upgrade|prisma[ ]+migrate'; then
+  printf '%s\n' "$plain" | grep -Eq 'df_[a-z0-9_]+' || deny "migration or destructive SQL against a non-run database"
 fi
 exit 0
