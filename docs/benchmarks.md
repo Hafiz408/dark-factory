@@ -79,6 +79,27 @@ Round builds live on branch `feat/v0.3.1-round1`.
 and updating the user's folder after a GitHub merge. All four finished unaided only on v0.3
 (one by working around the test-check bug) and on round 1 after that fix.
 
+## 2026-12-23: trust fixes, small live runs
+
+Three tiny fixtures (`tests/live.sh`), local merge, no GitHub. Not comparable with the four tasks
+above, and too small to show whether the process pays for itself. Pass means `expect.sh`.
+
+| Build | Bugfix, suite already red | Feature | New app |
+|---|---|---|---|
+| `8fe442a` | pass, 256 s | pass, 267 s | not run |
+| `6078c98` | pass, 291 s, $2.19 | pass, 258 s, $1.91 | pass, 275 s, $2.09 |
+| `ca1c1c4` | pass, 306 s, $2.26 | pass, 276 s, $1.94 | pass, 275 s, $1.94 |
+| Plain Claude | pass, 30 s, $0.43 | pass, 33 s, $0.41 | works, 17 s, $0.36 (its test is a script `unittest` does not find) |
+
+- Every finished run needed only `ok` and `approve`. Costs are what the CLI reported on the last turn.
+- In most runs the planner tried to list the run folder, hidden checks included. The guard now stops
+  it; before, only the prompt did.
+- `6078c98` wrongly blocked two builders (a glob in the working copy, a report written with a
+  here-document). Fixed in `ca1c1c4`. `ccf4996` tightened the guard again: checked by replaying 724
+  recorded tool calls (only the planner's listings were blocked), not by new live runs.
+- The hidden-check barrier stops an agent that looks, not one that hides what it does. Storing the
+  hidden checks outside the run folder until the check stage would be the real fix.
+
 ## Open problems (start here next time)
 
 - Non-technical score target of 8 not reached: "try it" commands that need uninstalled tools,
