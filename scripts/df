@@ -1304,7 +1304,11 @@ cmd_merge() { # df merge <run-id>: wait up to DF_CHECKS_WAIT s for the PR's chec
       kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -f "$out"
       echo "merge: checks still running"; return 4
     fi
-    if wait "$pid"; then break; fi
+    if wait "$pid"; then
+      # gh exits 0 when a check was cancelled, so read its list as well: a check that never ran is not a pass.
+      ! grep -q "$(printf '\tfail\t')" "$out" || { rm -f "$out"; echo "merge: checks failed"; return 3; }
+      break
+    fi
     grep -qi "no checks reported" "$out" || { rm -f "$out"; echo "merge: checks failed"; return 3; }
     [ $(( $(date +%s) - since )) -lt "$g" ] || break
     [ "$(date +%s)" -lt "$end" ] || { rm -f "$out"; echo "merge: checks still running"; return 4; }
