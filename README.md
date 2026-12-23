@@ -163,6 +163,9 @@ test-check bug (since fixed). Earlier builds paused 3 of 8 runs, and later trial
 released, paused the bugfix task twice: expect a run to stop and ask now and then. Plain
 Claude ran with permissions skipped, so times are not strictly like for like. Older field
 runs: `docs/evaluation.md`, `docs/field-test.md`.
+On three tiny tasks (2026-12-23, newer builds) every run was correct with nothing asked after
+approval, in 4 to 5 minutes and about $2 each; plain Claude was also correct, in about 30 seconds
+and $0.40. For small jobs, use plain Claude.
 All rounds, timings and open problems: [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ## Development

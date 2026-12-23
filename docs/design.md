@@ -32,7 +32,7 @@ the v0.3 response:
 | 14 infra retries in 3 runs (roles not writing output) | eval logs | Roles run in the foreground only; prompts end with the exact output path; a missing file is retried, never filled in |
 | No spend limit | runs ran long | Agent and time caps shown at sign-off, enforced before every spawn |
 
-v0.3 has not been re-evaluated yet; the README carries v0.2 numbers only.
+Measured results, per build: `docs/benchmarks.md`.
 
 ## 3. Flow
 
@@ -330,5 +330,6 @@ lenses/   requirements codebase-fit risk (refiner)  check (checker)  security (r
 tracks/   bugfix feature build
 scripts/df            state, locks, gates, waves, budgets, ship/merge
 hooks/    hooks.json guard.sh
-tests/run.sh          bash test suite for df and the hook
+tests/run.sh          bash test suite for df and the hook (CI runs it on Linux and macOS)
+tests/live.sh         real runs of the fixtures on real models, against plain Claude if asked
 ```
