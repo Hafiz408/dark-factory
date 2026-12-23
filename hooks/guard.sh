@@ -55,7 +55,16 @@ case $role in dark-factory:builder|dark-factory:planner|dark-factory:retro)
   srp=$(real "$sr")
   if [ -n "$cmd" ]; then
     v=$(printf '%s' "$cmd" | sed -e 's/\\"//g' -e 's/\\n/;/g' | tr -d "'\\\\")
-    case $v in *.df-*) printf '%s\n' "$v" | grep -Eqi 'scen|[*?[]|(^|[^A-Za-z])(find|tree|rg)[ ]|[ ]-[A-Za-z]*[rR]' && hidden;; esac
+    # Text that `cat > file` or tee takes from a here-document is written, not run.
+    v=$(printf '%s' "$cmd" | sed -e 's/\\"//g' -e "s/'//g" | awk '{ gsub(/\\n/, "\n"); print }' | awk '
+      tag!="" { if ($0==tag) tag=""; next }
+      { print }
+      /(^|[;&| ])(cat|tee)[^|;&]*<<-?[A-Za-z_]+/ { tag=$0; sub(/.*<<-?/, "", tag); sub(/[^A-Za-z_].*/, "", tag) }' | tr -d '\\')
+    # Naming the run folder: no hidden-check path, no wildcard inside it, no recursive search of it.
+    case $v in *.df-*)
+      printf '%s\n' "$v" | tr ' \t;|&()<>`=' '\n\n\n\n\n\n\n\n\n\n\n' | grep -Eqi '(^|/)scen[^/]*(/|$)|(\.df-|\$)[^ ]*[*?[]|(^|/)S[0-9*?[]+\.md$' && hidden
+      printf '%s\n' "$v" | tr ';|&' '\n\n\n' | grep -E '(^|[ ])(find|tree|rg|(grep|ls)[ ](.*[ ])?-[A-Za-z]*[rR][A-Za-z]*)[ ]' | grep -Eq '\.df-|\$[A-Za-z{]' && hidden
+      printf '%s\n' "$v" | grep -Eq 'cd[ ]+[^ ;|&]*(\.df-|\$)[^;|&]*[;|&].*(find|tree|rg|(grep|ls)[ ](.*[ ])?-[A-Za-z]*[rR][A-Za-z]*)([ ]|$)' && hidden;; esac
     # a recursive search that starts above the working copy
     printf '%s\n' "$v" | grep -Eq '(^|[^A-Za-z])(grep[ ].*-[A-Za-z]*[rR]|find|tree|rg|ls[ ].*-[A-Za-z]*R)[^;|&]*[ ](\.\./?|(\.\./)+\.\.|/|~/?)([ ;|&]|$)' && hidden
   else

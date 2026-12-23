@@ -211,6 +211,15 @@ assert_fail "builder cannot search the parent folder from the shell" role $B Bas
 assert_ok "builder writes its report" role $B Write "\"file_path\":\"$RUN/panel/01-a1-builder.md\",\"content\":\"about scenarios/ and $RUN/scenarios\""
 assert_ok "builder greps the working copy" role $B Grep "\"pattern\":\"\\\\.\\\\./x\",\"path\":\"$wt\",\"glob\":\"**/*.py\""
 assert_ok "builder greps its own folder" role $B Bash "\"command\":\"grep -r def src\""
+# live runs 2026-12-23: a builder writing its own report, and reading its given files beside a glob in the working copy
+assert_ok "builder writes its report with a here-document" role $B Bash "\"command\":\"mkdir -p $RUN/panel; cat > $RUN/panel/01-a1-builder.md <<'E'\\n- average([2, 4, 6]) in scenarios/ *.py\\nVERDICT: PASS - ok\\nE\""
+assert_ok "builder reads its given files, then globs the working copy" role $B Bash "\"command\":\"R=$RUN; cat \$R/chunks/01.md \$R/spec.md; cd $wt && git status && cat *.py README* \""
+assert_ok "builder greps recursively in the working copy after reading its step" role $B Bash "\"command\":\"cat $RUN/spec.md; grep -rn def src\""
+assert_ok "builder greps . in the working copy after reading its step" role $B Bash "\"command\":\"cat $RUN/spec.md; cd $wt; grep -rn 'x$' .\""
+for c in "cat $RUN/*/S1.md" "R=$RUN; cat \$R/*/S1.md" "R=$RUN; cat \$R/scenarios/S1.md" "cd $RUN; cat */S1.md" "grep -r canary $RUN" "find $RUN -name S1.md" "cd $RUN && grep -r canary ." "ls -R $RUN" \
+         "cat > x <<E\\nhi\\nE\\ncat $RUN/scenarios/S1.md" "bash <<E\\ncat $RUN/scenarios/S1.md\\nE"; do
+  assert_fail "builder still cannot: ${c/$RUN/RUN}" role $B Bash "\"command\":\"$c\""
+done
 assert_ok "builder globs the working copy" role $B Glob "\"pattern\":\"**/*.py\""
 assert_ok "builder reads its step file" role $B Read "\"file_path\":\"$RUN/chunks/01.md\""
 assert_ok "builder cats its step file" role $B Bash "\"command\":\"cat $RUN/chunks/01.md\""
