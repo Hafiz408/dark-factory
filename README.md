@@ -168,7 +168,8 @@ All rounds, timings and open problems: [`docs/benchmarks.md`](docs/benchmarks.md
 ## Development
 
 ```bash
-bash tests/run.sh    # full suite; can take several minutes
+bash tests/run.sh    # full suite, about a minute
+bash tests/live.sh df /tmp/df-live bugfix feature    # real runs on real models; uses your plan
 ```
 
 `skills/dark-factory/` (coordinator instructions), `agents/` (helpers), `scripts/df` (state and
