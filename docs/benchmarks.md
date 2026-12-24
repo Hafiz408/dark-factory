@@ -132,6 +132,11 @@ people, one task each: good for finding problems, not for measuring demand.
 |---|---|---|---|---|
 | Bugfix, suite already red | pass | 312 s | $2.09 | 4 |
 | Feature | pass | 322 s | $2.03 | 4 |
+| Bakery shopping list (the simulated owner's job) | pass, 15 of 15 totals right | 34 min | $8.08 | 8 |
+
+The bakery run got a blanket `ok` first and asked again about the two risky questions. It took longer
+than its 9 to 18 minute estimate and than v0.3 (16 min, $4.69): two fix rounds, one of them only for
+low findings. A change asked for afterwards was offered as checked or openly unchecked.
 
 One run each. No faster or cheaper than before (about 5 minutes and $2): skipping the planner on small
 jobs saves one helper, not time. What changed is the sign-off (one plain screen), the evidence table in
