@@ -92,7 +92,7 @@ in `spec.md` may be a guess presented as fact. Update the track in `questions.md
 answers changed it.
 
 If a blocking gap is still open, append at most 3 follow-up questions to `questions.md` under
-`## round 2` and end `VERDICT: NEEDS_DECISION - follow-up questions` (only once). If answers
+`## round 2`, numbered on from the last one, add the risky ones to `must:`, and end `VERDICT: NEEDS_DECISION - follow-up questions` (only once). If answers
 contradict each other or the code, say so under risks and end
 `VERDICT: NEEDS_DECISION - <the contradiction>`. No actionable goal:
 `VERDICT: BLOCKED - no actionable goal`. Otherwise `VERDICT: PASS - <n> criteria`.

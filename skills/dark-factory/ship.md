@@ -5,7 +5,7 @@ SKILL.md: literal absolute paths, no shell variables, no assistant text beside a
 No question to the user here: the ship mode was chosen at sign-off. The only stop is a
 permission denial.
 
-When check-end said `WITH KNOWN PROBLEMS` (or the user accepted them), the report's
+When the user accepted a known problem (`{DF} accept`), the report's
 anything-left section and the first lines of the final note name each one in plain words
 with its `where` location (`{DF} land` refuses a report without them and prints them again).
 
@@ -98,7 +98,9 @@ In order:
   ("of 500 generated cases"), and problems found that were already there are named.
 - Time from the metrics line, against the estimate. Agents, and
   "agent tokens, excluding this conversation", stay in the report.
-- A leftover only when the user must act on it.
+- When land printed a `notes:` line, one line: how many small or older problems are listed in the
+  report, and the most important one in plain words.
+- Any other leftover only when the user must act on it.
 - `Full report: <the report path land printed>`.
 Plugin proposals and technical leftovers go only in the report, never in the note.
 Never write "verified", "done" or "ready" beside something the user must still correct: that is an open

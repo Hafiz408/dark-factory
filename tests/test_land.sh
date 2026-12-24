@@ -29,7 +29,9 @@ newrun() { # newrun <repo> <ship word>: a run at stage check, signed off, with o
   df "$1" conf-set "$rd/run.conf" check_pass_sha "$(git -C "$wt" rev-parse HEAD)"
   printf '# Report\n## What changed\n- c\n## Technical changes\n- c.txt\n' > "$rd/report.md"
   printf '## S1 Adds | keeps\nproves: AC1\n' > "$rd/scenarios/S1.md"; printf '## S2 By hand\n' > "$rd/scenarios/S2.md"
-  printf '## scenarios\nS1 PASS - printed 4\nS2 SKIP - not executable\nVERDICT: PASS - 1\n' > "$rd/panel/check-r1.md"; df "$1" conf-set "$rd/run.conf" check_last_round 1
+  { printf '## findings\n- severity: low\n  source: correctness\n  where: c.txt:9\n  what: short name\n- severity: medium\n  source: impact\n  where: old.txt:1\n  what: old bug\n  evidence: x\n  tags: [pre-existing]\n'
+    printf '## scenarios\n- **S1**: PASS - printed 4 in %s\nS2 SKIP - not executable\nVERDICT: PASS - 1\n' "$wt"; } > "$rd/panel/check-r1.md"; printf 'S1 FAIL - old round\n' > "$rd/panel/check-r0.md"
+  printf 'cd %s && true DB_PASSWORD=hunter2\nfalse || true\n' "$wt" >> "$rd/env.commands"; echo 'false || true' > "$rd/baseline.failing"; df "$1" profile-pin "$id"; df "$1" conf-set "$rd/run.conf" check_last_round 1
   echo "$id"
 }
 land() { local rc=0; ( cd "$1" && shift && env "$@" ) >"$T/out" 2>&1 || rc=$?; echo "$rc"; }
@@ -37,7 +39,7 @@ land() { local rc=0; ( cd "$1" && shift && env "$@" ) >"$T/out" 2>&1 || rc=$?; e
 # merge, green: one call ends with the run merged, re-tested, finished and archived
 A=$(newrun "$C" merge); AB=$(df "$C" conf-get "$SC/$A/run.conf" branch)
 assert_eq "0" "$(land "$C" "$DF" land "$A" s1 "Add c")" "land_merge_green: exit 0"
-assert_contains "land: done: merged and re-tested: https://example.test/pr/" "$(cat "$T/out")" "land_merge_green: one plain line"
+cp "$T/out" "$T/out0"; assert_contains "land: done: merged and re-tested: https://example.test/pr/" "$(cat "$T/out")" "land_merge_green: one plain line"
 assert_contains "time:" "$(cat "$T/out")" "land prints the metrics line"
 assert_fail "land_merge_green: run dir cleaned" test -d "$SC/$A"
 assert_ok "land_merge_green: report archived with time and agents" grep -q "^## Time and agents" "$SC/reports/$A/report.md"
@@ -46,11 +48,17 @@ assert_ok "pr body is the report before Technical changes" grep -q "What changed
 # the evidence goes where a reviewer sees it: the PR body and the report
 B1=$(ls -d "$SC/reports/$A"); assert_ok "report: evidence section" grep -q '^## Evidence' "$B1/report.md"
 assert_ok "evidence: who approved and when" grep -Eq '^- Approved: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC by t\b' "$B1/report.md"
-assert_ok "evidence: each hidden check with its result and what was seen" grep -qF '| S1 | Adds \| keeps | PASS - printed 4 |' "$B1/report.md"
+assert_ok "evidence: each hidden check with its result and what was seen" grep -qF '| S1 | Adds \| keeps | PASS - printed 4 in <WORKTREE> |' "$B1/report.md"
 assert_ok "evidence: a skipped check is shown as skipped" grep -qF '| S2 | By hand | SKIP - not executable |' "$B1/report.md"
 assert_ok "evidence: the commands of the final check" grep -qF 'test -z "$DF_RED"' "$B1/report.md"
 assert_eq "1" "$(grep -c '^## Evidence' "$B1/report.md")" "evidence is written once"
 assert_ok "the PR body carries the evidence" grep -q '| S1 | Adds' "$T/prbody"
+assert_fail "the PR body has no password from a command" grep -q hunter2 "$T/prbody"
+assert_fail "the PR body has no local path" grep -qF "$T" "$T/prbody"
+assert_ok "evidence: a command that failed before the run says so" grep -q 'false || true .*already failing before this run' "$T/prbody"
+assert_ok "evidence: small notes are listed" grep -q '^- low c.txt:9: short name' "$T/prbody"
+assert_ok "evidence: problems that were there before are listed as such" grep -q '^- there before this run: medium old.txt:1: old bug' "$T/prbody"
+assert_contains "notes: 2 small or older problems are listed in the report" "$(cat "$T/out0")" "land says how many notes are left"
 assert_fail "the PR body leaves out Technical changes" grep -q '^## Technical changes' "$T/prbody"
 assert_fail "land_merge_green: local branch removed" git -C "$C" show-ref --verify -q "refs/heads/$AB"
 grep -q -- "--admin" "$GH_LOG" && bad "land never uses --admin" || ok "land never uses --admin"
@@ -162,6 +170,9 @@ case $(cat "$T/out") in *"not merged"*) bad "land_merged_unverified: never says 
 assert_eq "active:yes" "$(df "$C" conf-get "$SC/$W/run.conf" status):$(df "$C" conf-get "$SC/$W/run.conf" merged)" "land_merged_unverified: recorded as merged, not finished"
 assert_eq "0" "$(land "$C" GH_MERGE_SHA="$(git -C "$ORIGIN" rev-parse main)" "$DF" land "$W" s1 "Add c")" "land_merged_unverified: a second call verifies it"
 
+# a long pause moves the clock the caps use, never the time of approval
+P=$(newrun "$C" branch); df "$C" conf-set "$SC/$P/run.conf" approved_at 1000000000; df "$C" conf-set "$SC/$P/run.conf" signoff_at 1000036000
+land "$C" "$DF" land "$P" s1 "Add c" >/dev/null; assert_ok "evidence: the real approval time" grep -q "Approved: 2001-09-09 01:46 UTC" "$SC/$P/report.md"
 # usage and refusals
 assert_eq "1" "$(land "$C" "$DF" land "$B" s1)" "land needs a title"
 # accept: the user's yes after the last check round, medium findings only
@@ -262,4 +273,9 @@ H=$(newrun "$C" merge); adv h1; echo mine > "$C/mine.txt"; git -C "$C" add mine.
 assert_eq "0" "$(land "$C" "$DF" land "$H" s1 "Add c")" "land_sync_diverged: exit 0"
 assert_contains "your folder was not changed: run git pull to get it" "$(cat "$T/out")" "land_sync_diverged: says to pull"
 assert_eq "$before" "$(git -C "$C" rev-parse main)" "land_sync_diverged: never forced"
+# a run signed off by v0.3 (its pin includes accept_minor) still ships
+git -C "$C" checkout -q main; git -C "$C" reset -q --hard origin/main~0; git -C "$C" rm -q --ignore-unmatch c.txt; git -C "$C" commit -qm "no c" || true
+P=$(newrun "$C" local); PC="$SC/$P/run.conf"; df "$C" conf-set "$PC" accept_minor yes
+df "$C" conf-set "$PC" ship_pin "$(printf '%s\n%s\n%s\n%s\n%s' local "$(df "$C" conf-get "$PC" ship_base)" main yes "$(df "$C" conf-get "$PC" max_review_rounds)" | { shasum 2>/dev/null || sha1sum; } | cut -d' ' -f1)"
+assert_ok "a v0.3 sign-off is not taken for tampering" df "$C" local-merge "$P"
 finish

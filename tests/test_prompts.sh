@@ -306,7 +306,7 @@ done
 grep -q "{DF} accept <id>" "$ROOT/skills/dark-factory/resume.md" && ok "resume: accept only on the user's yes" || bad "resume: accept only on the user's yes"
 grep -q "Never call an \`advisor\` tool" "$ROOT/skills/dark-factory/rules.md" && ok "rules: no advisor calls" || bad "rules: no advisor calls"
 grep -q "contrived" "$ROOT/lenses/check.md" && ok "check lens: contrived layouts are low" || bad "check lens: contrived layouts are low"
-echo "$SO" | grep -q "even a minor one, I do not merge" && ! grep -rq "strict" "$ROOT/skills" && grep -q "WITH KNOWN PROBLEMS" "$SH" && ok "a problem left is never merged without the user" || bad "a problem left is never merged without the user"
+echo "$SO" | grep -q "a real problem is left, I do not merge" && ! grep -rq "strict" "$ROOT/skills" && grep -q "accepted a known problem" "$SH" && ok "a problem left is never merged without the user" || bad "a problem left is never merged without the user"
 grep -q "Know first" "$S" && grep -q "Check independently" "$S" && grep -q "never quietly do the job as an ordinary session" "$S" && ok "SKILL.md: the two rules, and no silent swap" || bad "SKILL.md: the two rules, and no silent swap"
 grep -q "^must: none" "$RF" && grep -q "health or safety" "$RF" && grep -q "ordinary ones only" "$S" && ok "refine: risky questions need the user's own answer" || bad "refine: risky questions need the user's own answer"
 grep -q "^size: small" "$RF" && grep -q "the same for every size" "$S" && ok "small jobs skip the planner, never the checks" || bad "small jobs skip the planner, never the checks"

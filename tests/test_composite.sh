@@ -36,6 +36,10 @@ qs "2" "\n## answers\n1. Default. 2. Default.\n12. Confirmed: z\n"; assert_eq "1
 qs "2, 12" "\n## answers\n2. Confirmed: y\n"; assert_eq "1" "$(run signoff "$id" local)" "every risky question needs one"
 qs "2, 12" "\n## answers\n1. Default.\n2. Confirmed: y\n12. no, w\n"; assert_eq "0" "$(run steps "$id")" "answered: the plan is shown"
 qs "none" ""; assert_eq "0" "$(run steps "$id")" "no risky question: nothing to answer"
+for a in "1. Default accepted: x" "1. (default)" "1. Default.\\n1. yes, x"; do qs 1 "\\n## answers\\n$a\\n"; assert_eq "1" "$(run steps "$id")" "still a default: $a"; done
+qs 1 "\\n## answers\\n1. Default to USD for new orders\\n"; assert_eq "0" "$(run steps "$id")" "an answer that starts with the word default is an answer"
+qs none ""; for e in '/^must/d' 's/^must/Must/' 's/^must/  must/' '1s/$/ /'; do
+  sed "$e" "$rd/questions.md" > "$rd/q2"; mv "$rd/q2" "$rd/questions.md"; assert_eq "1" "$(run signoff "$id" local)" "no readable must: line is refused, not read as none ($e)"; qs none ""; done
 qs "two" ""; assert_eq "1" "$(run steps "$id")" "an unreadable must: line is refused, not skipped"
 rm "$rd/questions.md"
 assert_eq "0" "$(run signoff "$id" no merge)" "signoff_no_merge_unquoted"

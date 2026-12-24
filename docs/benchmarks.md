@@ -138,9 +138,9 @@ The bakery run got a blanket `ok` first and asked again about the two risky ques
 than its 9 to 18 minute estimate and than v0.3 (16 min, $4.69): two fix rounds, one of them only for
 low findings. A change asked for afterwards was offered as checked or openly unchecked.
 
-One run each. No faster or cheaper than before (about 5 minutes and $2): skipping the planner on small
-jobs saves one helper, not time. What changed is the sign-off (one plain screen), the evidence table in
-the report, and that a blanket `ok` no longer settles a risky question.
+One run each. No faster or cheaper on small jobs: skipping the planner saves one helper, not time.
+An independent review then found eight defects in this build (two serious), fixed afterwards and
+covered by tests, not by new live runs. Finish or abort open runs before upgrading.
 
 ## Open problems (start here next time)
 

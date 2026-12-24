@@ -35,7 +35,7 @@ Write each finding as:
   where: <file:line, or the observable behaviour>
   what: <one line>
   evidence: <failing command and its output, failing scenario id, or file:line plus an input that breaks it>
-  tags: [pre-existing] [flaky] [late-find]      (optional line)
+  tags: [pre-existing] [flaky]      (optional line)
 ```
 
 Severity: critical = data loss, security hole, or broken build; high = feature wrong or a

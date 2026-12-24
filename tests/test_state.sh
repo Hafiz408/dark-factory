@@ -71,7 +71,9 @@ cat > "$T/f2" <<'EOF'
   what: late
   tags: [late-find]
 EOF
-assert_ok "low, pre-existing and late-find medium do not block" "$DF" gate "$T/f2"
+assert_ok "low, pre-existing and unproven medium do not block" "$DF" gate "$T/f2"
+sed 's/^  tags: .late-find.*/  tags: [late-find]\n  evidence: ran it/' "$T/f2" | awk '{ gsub(/\\n/, "\n"); print }' > "$T/f2b"; grep -q '^  evidence: ran it' "$T/f2b" || printf '  evidence: ran it\n' >> "$T/f2b"
+assert_fail "a proven medium found late still blocks" "$DF" gate "$T/f2b"
 cat > "$T/f3" <<'EOF'
 - severity: high
   source: security

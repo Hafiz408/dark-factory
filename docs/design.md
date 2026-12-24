@@ -8,10 +8,12 @@
    while one has no answer of the user's own; a blanket `ok` covers only the others.
 2. **Check independently.** Nothing is merged or called done until a checker that did not build it has
    run hidden tests, reviewed the change and checked its impact on what exists. A small one-step job
-   (`size: small`) skips only the separate planner. A problem left after the last round, however minor,
-   pauses the run; only the user's yes (`df accept`) lets it through.
+   (`size: small`) skips only the separate planner. A proven problem of medium severity or above left
+   after the last round pauses the run; only the user's yes (`df accept`) lets it through. What does not
+   block (low, unproven, or there before) is listed by the script in the report, the pull request and
+   the closing lines, so nothing left over is silent.
 
-`df land` writes the evidence (approval, hidden checks with results, commands) into the report and the
+`df land` writes the evidence (approval, hidden checks with results, commands; local paths and credentials removed) into the report and the
 pull request. It is written for everyone: plain words on screen, technical detail in `details.md`.
 The reasons are in `benchmarks.md` (eight simulated users).
 
@@ -75,7 +77,8 @@ intake -> refine -> plan -> preflight -> signoff -> build -> check -> ship -> me
   persists, concurrent writers and partial failure are in scope: the QA author writes a
   concurrent-write scenario and the planner may not leave data integrity out.
 - **plan.** The dependency install starts as a background shell command, then `planner` and
-  `qa-author` spawn together from the spec (roles never run in the background). A feature with
+  `qa-author` spawn together from the spec (roles never run in the background); for `size: small` the
+  refiner has already written the plan and only `qa-author` runs. A feature with
   at most 5 user criteria that fits in 8 files is one step. The planner writes
   `plan.md` (approach, alternatives, trade-offs, `lanes:`) and steps with `scope`,
   `depends_on`, `risk`, `size`. The QA author writes hidden scenarios (with canary tokens) and a
@@ -87,9 +90,9 @@ intake -> refine -> plan -> preflight -> signoff -> build -> check -> ship -> me
   now); install the lint and type tools the project config declares, or say at sign-off that a
   check cannot run; baseline suite at `root_base_sha`; draft the repo profile (`e2e_cmd`, how to start
   the app); settle the merge target.
-- **signoff (the only gate).** One plain screen: goal, steps and which run side by side, what
-  it won't do, assumptions, approach and alternatives, check titles (never their content),
-  commands, starting point, estimate and cap, and the ending for the chosen ship mode. The
+- **signoff (the only gate).** One plain screen (`signoff.md`): goal, what it won't do, what was decided, what
+  could be affected, how it is checked, the ending, estimate and cap. Steps, commands, alternatives and
+  check titles go in `details.md`. The
   user answers approve (optionally with `merge`, `no merge`, `local` or `branch`), amend (max 3) or abort.
   Nothing is asked after this except a permission stop. The step list comes from `df steps`
   (from the step files, in run order), so it cannot disagree with the plan. A profile with no
@@ -168,7 +171,7 @@ gate, the failing items):
   re-check only the fix diff and failed scenarios. `max_review_rounds` is 3 (2 fix rounds),
   then pause. It is pinned at sign-off in `ship_pin` (lowering it would merge open findings
   sooner); only `df extend <id> rounds`, on the user's yes, raises it and re-pins.
-- Accepting open findings (agreed at sign-off, or `df accept` on the user's yes) reads the
+- Accepting open findings (`df accept`, on the user's yes) reads the
   findings exactly as the gate does: it needs no blocking critical or high finding (with or
   without a `what:` line), no line pairing a scenario id with FAIL or INVALID in any format,
   no unjudged command that failed before the run, and the full app tests run. `df check-gate`
