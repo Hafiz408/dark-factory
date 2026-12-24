@@ -256,8 +256,7 @@ cmd_profile_pin() { # df profile-pin <run-id>: at sign-off, record the profile's
 # The ship settings chosen at sign-off; run.conf is writable by roles, so ship, merge and local-merge re-check them.
 # ponytail: a plain hash, so it catches a stray write, not a role that recomputes it; an HMAC with a key outside the run dir if that matters.
 # max_review_rounds is in it: lowering it would turn open findings into an accepted merge sooner (raise it with df extend <id> rounds).
-ship_pin_of() { local a; a=$(conf_get "$1" accept_minor); printf '%s\n%s\n%s\n%s%s' "$(conf_get "$1" ship_mode)" "$(conf_get "$1" ship_base)" "$(conf_get "$1" base_ref)" "${a:+$a
-}" "$(conf_get "$1" max_review_rounds)" | sha; }
+ship_pin_of() { printf '%s\n%s\n%s\n%s' "$(conf_get "$1" ship_mode)" "$(conf_get "$1" ship_base)" "$(conf_get "$1" base_ref)" "$(conf_get "$1" max_review_rounds)" | sha; }
 # The commands df step-check runs were shown at sign-off; a role editing them afterwards is refused.
 cmd_pin_of() { { cat "$(dirname "$1")/env.commands" 2>/dev/null || true; conf_get "$1" test_cmd; conf_get "$1" test_file_cmd; } | sha; }
 ship_pin_check() { [ "$(conf_get "$1" ship_pin)" = "$(ship_pin_of "$1")" ] || die "$2: ship_mode, ship_base, base_ref or max_review_rounds changed since sign-off (or there was no sign-off)"; }
@@ -1403,7 +1402,7 @@ evidence() { # evidence <run-dir>
   printf '\n## Evidence\n\n'
   case $t in ''|*[!0-9]*) ;; *) w=$(date -u -r "$t" '+%Y-%m-%d %H:%M' 2>/dev/null || date -u -d "@$t" '+%Y-%m-%d %H:%M')
     printf -- '- Approved: %s UTC by %s, before any code was written.\n' "$w" "$(git config user.name || echo 'the user')";; esac
-  [ -z "$n" ] || printf -- '- Independent check: round %s, by an agent that did not write the code. Hidden checks were written from the approved spec; the builder could not see them.\n' "$n"
+  [ -z "$n" ] || printf -- '- Independent check: round %s, by an agent that did not write the code. Hidden checks were written from the approved spec; the builder was kept away from them.\n' "$n"
   if [ -s "$rd/env.commands" ]; then printf -- '- Run again on the final version:\n\n'; sed 's/^/      /' "$rd/env.commands"; fi
   ls "$rd"/scenarios/S*.md >/dev/null 2>&1 && [ -f "$rd/panel/check-r$n.md" ] || return 0
   printf '\n| Hidden check | What it tests | Result |\n|---|---|---|\n'

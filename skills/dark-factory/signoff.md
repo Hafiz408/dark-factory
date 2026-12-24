@@ -25,7 +25,7 @@ lines, no YAML, file names, branch names, commands or tool names:
   nobody asked about ("two people pressing the button at once: the second waits").
 - **What could be affected**: existing behaviour, people or data this touches; what cannot be undone.
 - **How it will be checked**: "Someone other than the builder checks it with <n> tests the builder
-  cannot see", and in a few words what they cover. Manual checks the user must do. A check that
+  is not shown", and in a few words what they cover. Manual checks the user must do. A check that
   cannot run here.
 - **The ending** and why (by whether `git remote get-url origin` and `gh auth status` exit 0, never by
   the URL's look). `merge` with both: "When everything passes I will open a pull request, merge it
