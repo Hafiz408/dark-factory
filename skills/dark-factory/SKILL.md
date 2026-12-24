@@ -100,8 +100,8 @@ and the start of a new run, never on `status`.
    user in one plain line, before any question, that the folder is now a git repository.
 5. Pick a session id once (`s` plus the epoch time) and pass it to every lock command:
    `{DF} lock <id> acquire <session-id>`.
-6. One line to the user: the run id, and that uncommitted files are not included when
-   `dirty.txt` is non-empty.
+6. When `dirty.txt` is non-empty, tell the user in one plain line that changes they have not saved in
+   git are left out. Up to the approval, never show a run id, a folder path or a branch name.
 
 ## Stages
 

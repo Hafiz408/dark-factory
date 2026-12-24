@@ -126,6 +126,17 @@ people, one task each: good for finding problems, not for measuring demand.
   Claude session; evidence that never reaches the pull request.
 - The code was rarely better than plain Claude's.
 
+## 2026-12-24: v0.4, first live runs (`7ea9d88`)
+
+| Task | Result | Time | Reported cost | Helpers |
+|---|---|---|---|---|
+| Bugfix, suite already red | pass | 312 s | $2.09 | 4 |
+| Feature | pass | 322 s | $2.03 | 4 |
+
+One run each. No faster or cheaper than before (about 5 minutes and $2): skipping the planner on small
+jobs saves one helper, not time. What changed is the sign-off (one plain screen), the evidence table in
+the report, and that a blanket `ok` no longer settles a risky question.
+
 ## Open problems (start here next time)
 
 - Non-technical score target of 8 not reached: "try it" commands that need uninstalled tools,
