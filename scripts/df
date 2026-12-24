@@ -819,12 +819,23 @@ cmd_post() { # df post <run-id> <role> <seconds|-> <tokens> <spawn|resume> <outp
 }
 
 signoff_usage() { die "usage: df signoff <run-id> <merge|local|pr|branch|no merge> [ship-base]"; }
+# Questions the refiner marked risky (`must: 2, 5` in questions.md) need the user's own answer: a line
+# `2. <answer>` under ## answers that does not just say Default. Nothing is built on an assumption there.
+unanswered() { # unanswered <run-dir>: dies naming the open ones
+  local q="$1/questions.md" m n open=""
+  [ -f "$q" ] || return 0
+  m=$(fm_get "$q" must | tr ',' ' ')
+  case $m in ''|none) return 0;; *[!0-9\ ]*) die "questions.md: must: is 'none' or question numbers (got '$m')";; esac
+  for n in $m; do
+    awk '/^## answers/ { on=1; next } /^## / { on=0 } on' "$q" | grep -E "^$n[.] *[^ ]" | grep -Eviq "^$n[.] *default" || open="$open $n"
+  done
+  [ -z "$open" ] || die "the user has not answered question(s)$open themselves (questions.md); ask again, a blanket ok does not cover them"
+}
+
 cmd_signoff() { # df signoff <run-id> <merge|local|pr|branch|no merge> [ship-base]: record the approval, pin the profile, move the draft steps in
-  local rd c wt id=${1:-} w m f am=yes
+  local rd c wt id=${1:-} w m f
   [ $# -ge 2 ] || signoff_usage
-  # `strict`: stop, rather than finish with the open minor problems listed, when the last check round leaves some.
-  if [ "${!#}" = strict ] && [ $# -ge 3 ]; then am=no; set -- "${@:1:$(($# - 1))}"; fi
-  run_ctx "$id"; w=$2; shift 2
+  run_ctx "$id"; unanswered "$rd"; w=$2; shift 2
   if [ "$w" = no ] && [ "${1:-}" = merge ]; then w="no merge"; shift; fi
   case $w in merge|local|pr|branch) m=$w;; "no merge"|no-merge) m=pr;; *) signoff_usage;; esac
   [ $# -le 1 ] || signoff_usage
@@ -832,7 +843,7 @@ cmd_signoff() { # df signoff <run-id> <merge|local|pr|branch|no merge> [ship-bas
     [ "$(git check-ref-format --branch "$1" 2>/dev/null)" = "$1" ] && case $1 in -*) false;; esac || die "signoff: invalid branch name '$1'"
     conf_set "$c" ship_base "$1"
   fi
-  conf_set "$c" ship_mode "$m"; conf_set "$c" accept_minor "$am"
+  conf_set "$c" ship_mode "$m"
   printf -- '- signoff: approved; ending %s%s\n' "$m" "${1:+ into $1}" >> "$rd/log.md"
   for f in "$rd"/chunks-draft/*.md; do [ ! -e "$f" ] || mv -f "$f" "$rd/chunks/"; done
   cmd_profile_pin "$id"
@@ -843,7 +854,7 @@ cmd_signoff() { # df signoff <run-id> <merge|local|pr|branch|no merge> [ship-bas
 
 cmd_steps() { # df steps <run-id>: the sign-off step list, read from the step files in the order Build runs them, then the estimate
   local rd c wt d t f r=0 ids i line n=0 lanes=1 k
-  run_ctx "${1:-}"; d="$rd/chunks-draft"; ls "$d"/*.md >/dev/null 2>&1 || d="$rd/chunks"
+  run_ctx "${1:-}"; unanswered "$rd"; d="$rd/chunks-draft"; ls "$d"/*.md >/dev/null 2>&1 || d="$rd/chunks"
   ls "$d"/*.md >/dev/null 2>&1 || die "steps: no step files in $d"
   t=$(mktemp -d); mkdir "$t/chunks"; cp "$d"/*.md "$t/chunks/"
   for f in "$t"/chunks/*.md; do
@@ -1009,18 +1020,6 @@ cmd_check_end() { # df check-end <run-id> <agent-id> <tokens> <spawn|resume> <di
 check_round_result() { # check_round_result <run-id> <round> <gate line> <judge> <files...>: one summary, the failing items, the exit code; records the pass
   local id=$1 n=$2 g=$3 judge=$4 rd c wt mx; shift 4; run_ctx "$id"
   mx=$(conf_get "$c" max_review_rounds); case $mx in ''|*[!0-9]*) mx=3;; esac
-  if [ "${g%% *}" -gt 0 ] && [ "$n" -ge "$mx" ] && [ -z "$judge" ] && [ "$(conf_get "$c" accept_minor)" = yes ] &&
-     [ "$(conf_get "$c" ship_pin)" = "$(ship_pin_of "$c")" ] && ! check_items "$@" | grep -Evq '^  medium '; then
-    # Agreed at sign-off: after the last round, known minor problems are listed, not a reason to stop.
-    if e2e_configured && [ ! -f "$rd/panel/e2e-r$n.md" ]; then
-      echo "check-end: only minor problems left: run the full app tests now (e2e.md), then df check-gate"; check_items "$@"; return 7
-    fi
-    if accept_record "$id" "$n" "$@" >/dev/null; then
-      echo "check-end: PASS round $n WITH KNOWN PROBLEMS (agreed at sign-off): list them first in the final note"
-      echo "milestone: [df $id] final check passed with known minor problems"
-      check_items "$@"; return 0
-    fi
-  fi
   if [ "${g%% *}" -gt 0 ]; then
     if [ "$n" -ge "$mx" ]; then echo "check-end: FAIL round $n of $mx: ${g%% *} blocking and no fix round left; pause"
     else echo "check-end: FAIL round $n of $mx: ${g%% *} blocking"; echo "milestone: [df $id] the check found ${g%% *} problem(s) to fix"; fi
@@ -1391,12 +1390,31 @@ cmd_revert_pr() { # df revert-pr <run-id>: open a PR that reverts the merge (nev
 }
 
 # df land: the whole ending after the report is written, re-entrant by stage, one plain line at every stop.
-# exit 0 done (merged and verified, PR open, or left on its branch), 2 the push or PR was refused,
+# exit 0 done (merged and re-tested, PR open, or left on its branch), 2 the push or PR was refused,
 # 3 the PR was not merged (red checks, refused, or no result in DF_MERGE_TIMEOUT s), 4 call again (checks still running),
 # 5 the local merge was refused, 6 the tests failed after the merge, 7 run the full app tests after the merge,
 # 8 NOT FIXED (a bugfix branch that changes no source), 9 refused: the branch is not what the final check passed,
 # 11 merged, but the merged result could not be tested (the first time: call again).
 # Every stop except 4, 7, 9 and a first 11 has finished the run. Run again after it finished, it completes the tidy-up.
+# What a reviewer can check without this machine: who approved and when, every hidden check with its result, the commands.
+evidence() { # evidence <run-dir>
+  local rd=$1 c="$1/run.conf" n t f id r w
+  n=$(conf_get "$c" check_last_round); t=$(conf_get "$c" signoff_at)
+  printf '\n## Evidence\n\n'
+  case $t in ''|*[!0-9]*) ;; *) w=$(date -u -r "$t" '+%Y-%m-%d %H:%M' 2>/dev/null || date -u -d "@$t" '+%Y-%m-%d %H:%M')
+    printf -- '- Approved: %s UTC by %s, before any code was written.\n' "$w" "$(git config user.name || echo 'the user')";; esac
+  [ -z "$n" ] || printf -- '- Independent check: round %s, by an agent that did not write the code. Hidden checks were written from the approved spec; the builder could not see them.\n' "$n"
+  if [ -s "$rd/env.commands" ]; then printf -- '- Run again on the final version:\n\n'; sed 's/^/      /' "$rd/env.commands"; fi
+  ls "$rd"/scenarios/S*.md >/dev/null 2>&1 && [ -f "$rd/panel/check-r$n.md" ] || return 0
+  printf '\n| Hidden check | What it tests | Result |\n|---|---|---|\n'
+  for f in $(ls "$rd"/scenarios/S*.md | sed 's,.*/S\([0-9]*\)[.]md$,\1,' | sort -n); do
+    id="S$f"; r=""
+    for w in "$rd"/panel/check-r[0-9]*.md; do case ${w##*/} in check-r*-*) continue;; esac # a later round re-runs only some: the last line wins
+      t=$(tr -d '\r' < "$w" | sed -n "s/^$id \([A-Z].*\)/\1/p" | tail -1); [ -z "$t" ] || r=$t; done
+    printf '| %s | %s | %s |\n' "$id" "$(sed -n "s/^## $id *//p" "$rd/scenarios/$id.md" | head -1 | sed 's/|/\\|/g')" "$(printf '%s' "${r:-not run}" | sed 's/|/\\|/g')"
+  done
+}
+
 cmd_land() { # df land <run-id> <session-id> <pr-title>
   local rd c wt id=${1:-} sess=${2:-} title=${3:-} t0 mode br target remote=1 out rc folder bad=0 judge="" ws now r why st
   [ $# -eq 3 ] || die "usage: df land <run-id> <session-id> <pr-title>"
@@ -1423,7 +1441,7 @@ cmd_land() { # df land <run-id> <session-id> <pr-title>
         branch:*|pr:) land_end "$id" "$sess" 0 "done: on branch $br; nothing pushed or merged"; return $?;;
         merge:1|pr:1)
           conf_set "$c" ship_confirmed yes
-          awk '/^## Technical changes/ { exit } 1' "$rd/report.md" > "$rd/pr-body.md"
+          { awk '/^## Technical changes/ { exit } 1' "$rd/report.md"; evidence "$rd"; } > "$rd/pr-body.md"
           rc=0; out=$( (cmd_ship "$id" "$title" "$rd/pr-body.md") 2>&1 ) || rc=$?
           [ $rc -eq 0 ] || { land_end "$id" "$sess" 2 "the PR could not be opened: $(printf '%s\n' "$out" | tail -1 | sed 's/^df: //'); kept on branch $br"; return $?; }
           printf -- '- shipped: %s\n' "$out" >> "$rd/log.md"
@@ -1499,13 +1517,14 @@ $(known_problems "$rd" "$ar")"
   conf_set "$c" land_rc "$3"; conf_set "$c" land_line "$line"; conf_set "$c" land_tidy "${5:-}"
   eo=$( (cmd_finish "$id" "$2") 2>&1 ) || { echo "land: could not finish the run: $(printf '%s\n' "$eo" | tail -1 | sed 's/^df: //')"; return 1; }
   m=$(cmd_metrics "$id")
+  grep -q '^## Evidence' "$rd/report.md" || evidence "$rd" >> "$rd/report.md"
   grep -q '^## Time and agents' "$rd/report.md" ||
     { printf '\n## Time and agents\n\n%s\n' "$m"; grep '^estimate:' "$rd/log.md" | tail -1 || true; } >> "$rd/report.md"
   rp="$rd/report.md"
   if [ -n "${5:-}" ]; then
-    if [ "$5" = merged ]; then line="done: merged and verified: $(conf_get "$c" pr_url)"; sy=$(sync_clone "$c")
+    if [ "$5" = merged ]; then line="done: merged and re-tested: $(conf_get "$c" pr_url)"; sy=$(sync_clone "$c")
       eo=$( (cmd_clean "$id" --branch --archive) 2>&1 ) || ec=$?
-    else line="done: merged into your folder and verified"
+    else line="done: merged into your folder and re-tested"
       eo=$( { [ ! -d "$wt" ] || git -C "$(main_root)" worktree remove "$wt"; } &&
             { ! git -C "$(main_root)" show-ref --verify -q "refs/heads/$(conf_get "$c" branch)" || git -C "$(main_root)" branch -q -d "$(conf_get "$c" branch)"; } &&
             (cmd_clean "$id" --archive) 2>&1 ) || ec=$?
@@ -1513,7 +1532,7 @@ $(known_problems "$rd" "$ar")"
     if [ $ec -eq 0 ]; then rp="$(state_root)/reports/$id/report.md"; else line="$line (tidy-up refused: $(printf '%s\n' "$eo" | tail -1 | sed 's/^df: //'); run df land again once that is fixed)"; fi
   fi
   if [ -n "$kp" ]; then
-    case $line in *" and verified"*) line=$(printf '%s\n' "$line" | sed 's/ and verified/ and verified WITH KNOWN PROBLEMS/');;
+    case $line in *" and re-tested"*) line=$(printf '%s\n' "$line" | sed 's/ and re-tested/ and re-tested WITH KNOWN PROBLEMS/');;
       *) line="$line (WITH KNOWN PROBLEMS)";; esac
     echo "land: $line"; printf '%s\n' "$kp"
   else echo "land: $line"; fi

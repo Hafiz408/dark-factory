@@ -163,7 +163,7 @@ grep -q "Never write or append a verdict" "$S" && ok "SKILL.md: orchestrator nev
 grep -q "no valid output file" "$S" && ok "SKILL.md: a role with no output file is an infra failure" || bad "SKILL.md: a role with no output file is an infra failure"
 grep -qi "transcrib" $ALL && bad "never transcribes a role's reply" || ok "never transcribes a role's reply"
 grep -q "run_in_background" "$S" && grep -qi "never.*run_in_background\|run_in_background.*never" "$S" && ok "SKILL.md: roles never run in the background" || bad "SKILL.md: roles never run in the background"
-grep -q "last question before the report" "$S" && ok "SKILL.md: sign-off is the single gate" || bad "SKILL.md: sign-off is the single gate"
+grep -q "last question before the report" "$ROOT/skills/dark-factory/signoff.md" && ok "SKILL.md: sign-off is the single gate" || bad "SKILL.md: sign-off is the single gate"
 grep -q "run.conf" "$S" && ok "SKILL.md: uses run.conf" || bad "SKILL.md: uses run.conf"
 grep -q "one run executes per repo" "$S" && ok "SKILL.md: one run per repo" || bad "SKILL.md: one run per repo"
 grep -qi "never force" $ALL && grep -q -- "--admin" "$SH" && ok "never force-push, never --admin" || bad "never force-push, never --admin"
@@ -192,12 +192,13 @@ grep -q "parallel=on" "$S" && bad "SKILL.md: parallel is automatic, no parallel=
 grep -q "in id order" "$WV" && grep -q "serial yes" "$WV" && ok "SKILL.md: join in id order; a conflict reruns serially" || bad "SKILL.md: join in id order; a conflict reruns serially"
 grep -q "in ONE message" "$S" && grep -q "qa-author" "$S" && ok "SKILL.md: planner and qa-author in one message" || bad "SKILL.md: planner and qa-author in one message"
 grep -q "symptoms only" "$S" && ok "SKILL.md: scenario failures reach the builder as symptoms only" || bad "SKILL.md: scenario failures reach the builder as symptoms only"
-grep -q "e2e-baseline.md" "$S" && grep -q "passed at baseline" "$E2" && grep -q "e2e: not configured" "$S" && grep -q "never a pass" "$E2" && ok "SKILL.md: e2e against baseline, unconfigured is never a pass" || bad "SKILL.md: e2e against baseline, unconfigured is never a pass"
+grep -q "e2e-baseline.md" "$ROOT/skills/dark-factory/signoff.md" && grep -q "passed at baseline" "$E2" && grep -q "e2e: not configured" "$S" && grep -q "never a pass" "$E2" && ok "SKILL.md: e2e against baseline, unconfigured is never a pass" || bad "SKILL.md: e2e against baseline, unconfigured is never a pass"
 grep -q "max_review_rounds" "$S" && ok "SKILL.md: fix rounds capped" || bad "SKILL.md: fix rounds capped"
 grep -q "{DF} pause <id>" "$S" && grep -q "PAUSED: <what is open>" "$S" && ok "SKILL.md: pausing goes through df pause" || bad "SKILL.md: pausing goes through df pause"
 grep -q "lessons" "$S" && ok "SKILL.md: lessons reach the roles" || bad "SKILL.md: lessons reach the roles"
 # sign-off
-SO=$(sed -n '/^### signoff/,/^## Build/p' "$S")
+SO=$(cat "$ROOT/skills/dark-factory/signoff.md"); grep -q "skills/dark-factory/signoff.md" "$S" && ok "SKILL.md points at signoff.md" || bad "SKILL.md points at signoff.md"
+SCR=$(echo "$SO" | sed -n '/^## 2. The screen/,/^## 3/p')
 echo "$SO" | grep -q "{DF} steps <id>" && echo "$SO" | grep -q "exactly as .{DF} steps. printed" && echo "$SO" | grep -q "cap:" && ok "sign-off: estimate and cap" || bad "sign-off: estimate and cap"
 echo "$SO" | grep -q "not a promise" && ok "sign-off: estimate carries its disclaimer" || bad "sign-off: estimate carries its disclaimer"
 echo "$SO" | grep -q "ship_mode" && echo "$SO" | grep -q "no merge" && echo "$SO" | grep -q '`local`' && ok "sign-off: ship mode chosen here (default merge)" || bad "sign-off: ship mode chosen here (default merge)"
@@ -228,7 +229,7 @@ grep -q "never applied" "$SH" && ok "ship.md: plugin proposals are never applied
 grep -qi "only when" "$SH" && grep -q "retry" "$SH" && ok "ship.md: retro only when something went wrong" || bad "ship.md: retro only when something went wrong"
 grep -q "ship_mode" "$SH" && ok "ship.md: follows the ship mode from sign-off" || bad "ship.md: follows the ship mode from sign-off"
 grep -qi "no question" "$SH" && ok "ship.md: asks nothing after sign-off" || bad "ship.md: asks nothing after sign-off"
-grep -qi "post-merge" "$SH" && grep -q "Time, agents" "$SH" && grep -q "estimate" "$SH" && ok "ship.md: final note has post-merge result and usage vs estimate" || bad "ship.md: final note has post-merge result and usage vs estimate"
+grep -qi "post-merge" "$SH" && grep -q "Time from the metrics line" "$SH" && grep -q "estimate" "$SH" && ok "ship.md: final note has post-merge result and usage vs estimate" || bad "ship.md: final note has post-merge result and usage vs estimate"
 grep -q "runs \`{DF} finish\`" "$SH" && grep -q "pushes and opens the PR" "$SH" && ok "ship.md: land ships before it finishes, so the lock is held" || bad "ship.md: land ships before it finishes, so the lock is held"
 grep -q "never offered" "$SH" && ok "ship.md: a paused or not-fixed run is never shipped" || bad "ship.md: a paused or not-fixed run is never shipped"
 grep -q "{DF} sweep" "$S" && ok "SKILL.md: merged-PR sweep kept" || bad "SKILL.md: merged-PR sweep kept"
@@ -255,9 +256,9 @@ grep -q "requires-python" "$B" && grep -q "importorskip" "$B" && grep -q "litera
 grep -q "changelog" "$B" && grep -q "issue" "$B" && grep -q "neighbouring entries" "$B" && ok "builder: changelog names the real symbol and the issue" || bad "builder: changelog names the real symbol and the issue"
 grep -q "draft \`{RD}/spec.md\`" "$S" && grep -q "the draft is the spec, no resume" "$S" && grep -q "an \`ok\` needs no second pass" "$RF" && ok "refine: all defaults accepted skips the refiner resume" || bad "refine: all defaults accepted skips the refiner resume"
 grep -q "pass \`model: sonnet\` on every track" "$S" && grep -q "payments, secrets, data deletion" "$S" && grep -q "200 source files" "$S" && ok "plan: planner on sonnet unless risky or large" || bad "plan: planner on sonnet unless risky or large"
-echo "$SO" | grep -q "at most 12 lines, no YAML" && echo "$SO" | grep -q "Details" && ok "sign-off: short plain first block, then Details" || bad "sign-off: short plain first block, then Details"
-a=$(echo "$SO" | grep -n "The ending" | head -1 | cut -d: -f1); d=$(echo "$SO" | grep -n "Details" | head -1 | cut -d: -f1); p=$(echo "$SO" | grep -n "verbatim" | head -1 | cut -d: -f1)
-[ -n "$a" ] && [ -n "$d" ] && [ -n "$p" ] && [ "$a" -lt "$d" ] && [ "$d" -lt "$p" ] && ok "sign-off: ending before Details, profile inside Details" || bad "sign-off: ending before Details, profile inside Details"
+echo "$SO" | grep -q "no YAML, file names, branch names, commands or tool names" && echo "$SCR" | grep -q "answer anything the user asked" && echo "$SCR" | grep -q "What could be affected" && ok "sign-off: short plain screen, questions answered, impact named" || bad "sign-off: short plain screen, questions answered, impact named"
+echo "$SCR" | grep -q "verbatim" && bad "sign-off: the profile stays off the screen" || ok "sign-off: the profile stays off the screen"
+echo "$SCR" | grep -q "To test it I will start your app" && ok "sign-off: a start command is still shown for consent" || bad "sign-off: a start command is still shown for consent"
 grep -q "agent tokens, excluding this conversation" "$SH" && grep -q "agent tokens, excluding this conversation" "$ROOT/scripts/df" && ok "final note: agent tokens labelled" || bad "final note: agent tokens labelled"
 
 grep -q "never in a later" "$ROOT/agents/planner.md" && grep -q "README documents" "$ROOT/agents/planner.md" && ok "planner: no tests-only step, README in scope" || bad "planner: no tests-only step, README in scope"
@@ -288,8 +289,7 @@ grep -q "format's own specification" "$B" && grep -q "n=200 and n=2000" "$B" && 
 grep -q "never \"every invalid one is rejected\"" "$K" && grep -q "pre-existing" "$K" && grep -q "states its scope" "$SH" && ok "no overclaiming: all/every claims carry their scope" || bad "no overclaiming: all/every claims carry their scope"
 grep -q "pre-commit, ruff" "$S" && grep -q "cannot run here" "$S" && ok "preflight: installs declared lint and type tools or says one cannot run" || bad "preflight: installs declared lint and type tools or says one cannot run"
 grep -q "started a new git repository" "$S" && grep -q "before any question" "$S" && ok "start: a git init is told to the user before the questions" || bad "start: a git init is told to the user before the questions"
-echo "$SO" | grep -q "no commands (a new or empty project): one plain line" && ok "sign-off: one plain line when the profile has no commands" || bad "sign-off: one plain line when the profile has no commands"
-echo "$SO" | grep -q "safety limit well above the estimate" && ok "sign-off: the cap is a safety limit, not the estimate" || bad "sign-off: the cap is a safety limit, not the estimate"
+echo "$SO" | grep -q "I stop and ask if it goes past" && ok "sign-off: says what happens at the cap" || bad "sign-off: says what happens at the cap"
 for sec in "^## Build" "^## Check"; do
   sed -n "/$sec/,/^## /p" "$S" | grep -q "No assistant text accompanies a spawn" && ok "SKILL.md: no commentary beside a spawn in ${sec#^## }" || bad "SKILL.md: no commentary beside a spawn in ${sec#^## }"
 done
@@ -306,7 +306,12 @@ done
 grep -q "{DF} accept <id>" "$ROOT/skills/dark-factory/resume.md" && ok "resume: accept only on the user's yes" || bad "resume: accept only on the user's yes"
 grep -q "Never call an \`advisor\` tool" "$ROOT/skills/dark-factory/rules.md" && ok "rules: no advisor calls" || bad "rules: no advisor calls"
 grep -q "contrived" "$ROOT/lenses/check.md" && ok "check lens: contrived layouts are low" || bad "check lens: contrived layouts are low"
-grep -q "answer \`strict\` to stop" "$ROOT/skills/dark-factory/SKILL.md" && grep -q "WITH KNOWN PROBLEMS" "$ROOT/skills/dark-factory/ship.md" && ok "sign-off offers strict; known problems lead the note" || bad "sign-off offers strict; known problems lead the note"
+echo "$SO" | grep -q "even a minor one, I do not merge" && ! grep -rq "strict" "$ROOT/skills" && grep -q "WITH KNOWN PROBLEMS" "$SH" && ok "a problem left is never merged without the user" || bad "a problem left is never merged without the user"
+grep -q "Know first" "$S" && grep -q "Check independently" "$S" && grep -q "never quietly do the job as an ordinary session" "$S" && ok "SKILL.md: the two rules, and no silent swap" || bad "SKILL.md: the two rules, and no silent swap"
+grep -q "^must: none" "$RF" && grep -q "health or safety" "$RF" && grep -q "ordinary ones only" "$S" && ok "refine: risky questions need the user's own answer" || bad "refine: risky questions need the user's own answer"
+grep -q "^size: small" "$RF" && grep -q "the same for every size" "$S" && ok "small jobs skip the planner, never the checks" || bad "small jobs skip the planner, never the checks"
+grep -q "^- .## impact." "$K" && grep -q "What could be affected" "$SH" && ok "impact on existing behaviour is checked and reported" || bad "impact on existing behaviour is checked and reported"
+grep -q "nobody independent would check it" "$SH" && ok "ship.md: a follow-up change is never passed off as checked" || bad "ship.md: a follow-up change is never passed off as checked"
 # hands-off design (2026-11-27): permission mode, denials, take over, revert a failed fix, PRD gaps
 echo "$SO" | grep -q "{DF} mode" && echo "$SO" | grep -q "Shift+Tab until it says auto" && echo "$SO" | grep -q "bypassPermissions" && ok "sign-off: says to switch to auto mode unless it is on" || bad "sign-off: says to switch to auto mode unless it is on"
 grep -q "Permission for this tool use was denied" "$S" && grep -q "requires approval" "$S" && grep -q "auto mode" "$S" && grep -q "Never work around a block" "$S" && ok "SKILL.md: current denial wording, never works around a block" || bad "SKILL.md: current denial wording, never works around a block"

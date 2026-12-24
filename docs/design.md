@@ -1,4 +1,19 @@
-# Dark Factory: design (v0.3, lean core)
+# Dark Factory: design (v0.4)
+
+## Core idea
+
+1. **Know first.** Work starts only when the details that decide the result are known. The refiner marks
+   questions where a wrong guess is costly or easy to miss (`must:` in `questions.md`: money, access,
+   deletion, health or safety, conflicting data, changed behaviour). `df steps` and `df signoff` refuse
+   while one has no answer of the user's own; a blanket `ok` covers only the others.
+2. **Check independently.** Nothing is merged or called done until a checker that did not build it has
+   run hidden tests, reviewed the change and checked its impact on what exists. A small one-step job
+   (`size: small`) skips only the separate planner. A problem left after the last round, however minor,
+   pauses the run; only the user's yes (`df accept`) lets it through.
+
+`df land` writes the evidence (approval, hidden checks with results, commands) into the report and the
+pull request. It is written for everyone: plain words on screen, technical detail in `details.md`.
+The reasons are in `benchmarks.md` (eight simulated users).
 
 Platform: Claude Code on macOS, Linux and WSL. Form: a markdown plugin (one orchestrator
 skill, seven roles, five lenses, three tracks), one tested bash helper (`scripts/df`) and one
@@ -324,7 +339,7 @@ when safe; `--archive` first copies the audit trail to `reports/<id>/` (no `run.
 
 ```
 .claude-plugin/plugin.json marketplace.json
-skills/dark-factory/  SKILL.md (orchestrator)  ship.md  resume.md  rules.md (shared role rules)
+skills/dark-factory/  SKILL.md (orchestrator)  signoff.md  ship.md  resume.md  rules.md (shared role rules)
 agents/   refiner planner qa-author builder checker reviewer retro
 lenses/   requirements codebase-fit risk (refiner)  check (checker)  security (reviewer)
 tracks/   bugfix feature build

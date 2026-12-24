@@ -8,7 +8,7 @@ cat > "$T/bin/gh" <<'GH'
 { for a in "$@"; do printf '%s\n' "$a"; done; echo ---; } >> "$GH_LOG"
 case "$1 $2" in
   "auth status") exit 0;;
-  "pr create") [ "${GH_CREATE_RC:-0}" -eq 0 ] || exit 1; echo "https://example.test/pr/$$";;
+  "pr create") [ "${GH_CREATE_RC:-0}" -eq 0 ] || exit 1; n=""; for a in "$@"; do [ "$n" != --body-file ] || cp "$a" "$(dirname "$GH_LOG")/prbody"; n=$a; done; echo "https://example.test/pr/$$";;
   "pr checks") [ -z "${GH_CHECKS_SLEEP:-}" ] || exec sleep "$GH_CHECKS_SLEEP"; echo "${GH_CHECKS_OUT:-all checks passed}"; exit "${GH_CHECKS_RC:-0}";;
   "pr merge") [ -z "${GH_BREAK_ORIGIN:-}" ] || mv "$GH_BREAK_ORIGIN" "$GH_BREAK_ORIGIN.gone"; exit 0;;
   "pr view") case "$*" in *mergeCommit*) echo "${GH_MERGE_SHA:-}";; *"state,headRefOid"*) echo "MERGED none";; *) echo OPEN;; esac; exit 0;;
@@ -28,6 +28,8 @@ newrun() { # newrun <repo> <ship word>: a run at stage check, signed off, with o
   df "$1" signoff "$id" $2 >/dev/null; df "$1" conf-set "$rd/run.conf" stage check
   df "$1" conf-set "$rd/run.conf" check_pass_sha "$(git -C "$wt" rev-parse HEAD)"
   printf '# Report\n## What changed\n- c\n## Technical changes\n- c.txt\n' > "$rd/report.md"
+  printf '## S1 Adds | keeps\nproves: AC1\n' > "$rd/scenarios/S1.md"; printf '## S2 By hand\n' > "$rd/scenarios/S2.md"
+  printf '## scenarios\nS1 PASS - printed 4\nS2 SKIP - not executable\nVERDICT: PASS - 1\n' > "$rd/panel/check-r1.md"; df "$1" conf-set "$rd/run.conf" check_last_round 1
   echo "$id"
 }
 land() { local rc=0; ( cd "$1" && shift && env "$@" ) >"$T/out" 2>&1 || rc=$?; echo "$rc"; }
@@ -35,12 +37,21 @@ land() { local rc=0; ( cd "$1" && shift && env "$@" ) >"$T/out" 2>&1 || rc=$?; e
 # merge, green: one call ends with the run merged, re-tested, finished and archived
 A=$(newrun "$C" merge); AB=$(df "$C" conf-get "$SC/$A/run.conf" branch)
 assert_eq "0" "$(land "$C" "$DF" land "$A" s1 "Add c")" "land_merge_green: exit 0"
-assert_contains "land: done: merged and verified: https://example.test/pr/" "$(cat "$T/out")" "land_merge_green: one plain line"
+assert_contains "land: done: merged and re-tested: https://example.test/pr/" "$(cat "$T/out")" "land_merge_green: one plain line"
 assert_contains "time:" "$(cat "$T/out")" "land prints the metrics line"
 assert_fail "land_merge_green: run dir cleaned" test -d "$SC/$A"
 assert_ok "land_merge_green: report archived with time and agents" grep -q "^## Time and agents" "$SC/reports/$A/report.md"
 assert_ok "land_merge_green: report has the post-merge result" grep -q "passed again after the merge" "$SC/reports/$A/report.md"
 assert_ok "pr body is the report before Technical changes" grep -q "What changed" "$SC/reports/$A/report.md"
+# the evidence goes where a reviewer sees it: the PR body and the report
+B1=$(ls -d "$SC/reports/$A"); assert_ok "report: evidence section" grep -q '^## Evidence' "$B1/report.md"
+assert_ok "evidence: who approved and when" grep -Eq '^- Approved: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC by t\b' "$B1/report.md"
+assert_ok "evidence: each hidden check with its result and what was seen" grep -qF '| S1 | Adds \| keeps | PASS - printed 4 |' "$B1/report.md"
+assert_ok "evidence: a skipped check is shown as skipped" grep -qF '| S2 | By hand | SKIP - not executable |' "$B1/report.md"
+assert_ok "evidence: the commands of the final check" grep -qF 'test -z "$DF_RED"' "$B1/report.md"
+assert_eq "1" "$(grep -c '^## Evidence' "$B1/report.md")" "evidence is written once"
+assert_ok "the PR body carries the evidence" grep -q '| S1 | Adds' "$T/prbody"
+assert_fail "the PR body leaves out Technical changes" grep -q '^## Technical changes' "$T/prbody"
 assert_fail "land_merge_green: local branch removed" git -C "$C" show-ref --verify -q "refs/heads/$AB"
 grep -q -- "--admin" "$GH_LOG" && bad "land never uses --admin" || ok "land never uses --admin"
 
@@ -179,7 +190,7 @@ assert_eq "$(git -C "$ewt" rev-parse HEAD)" "$(df "$C" conf-get "$EC" check_pass
 assert_ok "accept is logged" grep -q "accepted with open findings" "$erd/log.md"
 git -C "$ewt" commit -q --allow-empty -m later
 assert_fail "accept_refuses_changed_branch" df "$C" accept "$E"
-# agreed at sign-off: the last round with only medium findings passes, listed; strict or a high finding still stops
+# a problem left after the last round never ships on its own: the run stops, and only the user's yes (df accept) lets it through
 newround() { # newround <ship words...> <severity>: a signed-off run whose last check round is about to be judged
   local sev=${!#} id rd wt; set -- "${@:1:$(($# - 1))}"
   id=$(newrun "$C" "$*"); rd=$(df "$C" run-dir "$id"); wt=$(df "$C" conf-get "$rd/run.conf" worktree)
@@ -189,10 +200,8 @@ newround() { # newround <ship words...> <severity>: a signed-off run whose last 
   df "$C" conf-set "$rd/run.conf" check_last_round 1; echo "$id"
 }
 gate_() { local rc=0; df "$C" check-gate "$1" >"$T/out" 2>&1 || rc=$?; echo "$rc"; }
-F=$(newround merge medium)
-assert_eq "0" "$(gate_ "$F")" "minor_ok_passes"
-assert_contains "WITH KNOWN PROBLEMS" "$(cat "$T/out")" "minor_ok_passes: says so"
-G=$(newround "merge strict" medium); assert_eq "3" "$(gate_ "$G")" "strict_still_stops"
+G=$(newround merge medium); assert_eq "3" "$(gate_ "$G")" "a minor problem left stops the run"
+assert_eq "" "$(df "$C" conf-get "$SC/$G/run.conf" check_pass_sha)" "and no pass is recorded"
 H=$(newround merge high); assert_eq "3" "$(gate_ "$H")" "high_still_stops"
 I=$(newround merge medium); printf -- '- severity: high\n  source: e2e\n  where: app\n  evidence: e2e t1 fails\n' >> "$SC/$I/panel/check-r1.md"
 assert_eq "3" "$(gate_ "$I")" "high_without_what_still_stops"
@@ -215,15 +224,15 @@ assert_contains "FAIL round 1 of 4" "$(cat "$SC/$K/panel/check-r1.end")" "check-
 df "$C" conf-set "$KC" check_end_rc 3; df "$C" conf-set "$KC" check_judge 2
 assert_fail "accept refuses while a baseline-failing command is unjudged" df "$C" accept "$K"
 df "$C" conf-set "$KC" check_judge ""
-# strict and the full app tests: accept after e2e.md and check-gate
+# the full app tests: accept after e2e.md and check-gate
 printf -- '---\ne2e_cmd: true\ne2e_needs_app: no\n---\n' > "$SC/profile.md"
-N=$(newround "merge strict" medium); NC="$SC/$N/run.conf"; df "$C" conf-set "$NC" check_end_rc 3
-assert_fail "strict: accept before the full app tests" df "$C" accept "$N"
-assert_eq "7" "$(gate_ "$N")" "strict: check-gate asks for the full app tests"
+N=$(newround merge medium); NC="$SC/$N/run.conf"; df "$C" conf-set "$NC" check_end_rc 3
+assert_fail "accept before the full app tests" df "$C" accept "$N"
+assert_eq "7" "$(gate_ "$N")" "check-gate asks for the full app tests"
 echo "all passed" > "$SC/$N/panel/e2e-r1.md"; : > "$SC/$N/panel/e2e-r1-findings.md"; df "$C" conf-set "$NC" check_end_rc 0
-assert_eq "3" "$(gate_ "$N")" "strict: check-gate after the full app tests stops"
-assert_eq "3" "$(df "$C" conf-get "$NC" check_end_rc)" "strict: check-gate records exit 3"
-assert_ok "strict: then accept works" df "$C" accept "$N"
+assert_eq "3" "$(gate_ "$N")" "check-gate after the full app tests stops"
+assert_eq "3" "$(df "$C" conf-get "$NC" check_end_rc)" "check-gate records exit 3"
+assert_ok "then accept works" df "$C" accept "$N"
 rm "$SC/profile.md"
 # land with accepted findings: the report must list them; the final lines say so
 df "$C" conf-set "$NC" stage check
@@ -234,7 +243,7 @@ printf '# Report\n## What changed\n- c\n## Anything left\n- c.txt\n## Technical 
 assert_eq "12" "$(land "$C" "$DF" land "$N" s1 "Add c")" "a partial match of the where text is not enough"
 printf '# Report\n## What changed\n- c\n## Anything left\n- WITH KNOWN PROBLEMS: c.txt:1: rare layout\n## Technical changes\n- c.txt\n' > "$SC/$N/report.md"
 assert_eq "0" "$(land "$C" "$DF" land "$N" s1 "Add c")" "land with accepted problems listed"
-assert_contains "merged and verified WITH KNOWN PROBLEMS" "$(cat "$T/out")" "land says WITH KNOWN PROBLEMS"
+assert_contains "merged and re-tested WITH KNOWN PROBLEMS" "$(cat "$T/out")" "land says WITH KNOWN PROBLEMS"
 assert_contains "medium c.txt:1: rare layout" "$(cat "$T/out")" "land lists the known problems"
 
 # after a PR merge the user's own folder is fast-forwarded only when it is clean and on the target

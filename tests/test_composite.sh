@@ -27,6 +27,17 @@ rm "$rd/chunks-draft/02.md" "$rd/chunks-draft/03.md"
 
 # signoff: unquoted "no merge" is the word, not a base branch
 assert_eq "1" "$(run signoff "$id" sideways)" "signoff refuses an unknown ending"
+# a risky question needs the user's own answer; a blanket ok is not one
+qs() { printf -- '---\ntrack: feature\nmust: %s\n---\n## questions\n1. A? (default: x)\n2. B? (default: y)\n12. C? (default: z)\nVERDICT: PASS - 0 gaps, 3 questions\n%b' "$1" "$2" > "$rd/questions.md"; }
+qs "2" ""; assert_eq "1" "$(run signoff "$id" local)" "signoff refuses while a risky question has no answer"
+assert_eq "1" "$(run steps "$id")" "and the plan is not shown either"
+qs "2" "\n## answers\n1. Default.\n2. Default.\n"; assert_eq "1" "$(run signoff "$id" local)" "a default is not an answer to a risky question"
+qs "2" "\n## answers\n1. Default. 2. Default.\n12. Confirmed: z\n"; assert_eq "1" "$(run signoff "$id" local)" "an answer to question 12 does not count for question 2"
+qs "2, 12" "\n## answers\n2. Confirmed: y\n"; assert_eq "1" "$(run signoff "$id" local)" "every risky question needs one"
+qs "2, 12" "\n## answers\n1. Default.\n2. Confirmed: y\n12. no, w\n"; assert_eq "0" "$(run steps "$id")" "answered: the plan is shown"
+qs "none" ""; assert_eq "0" "$(run steps "$id")" "no risky question: nothing to answer"
+qs "two" ""; assert_eq "1" "$(run steps "$id")" "an unreadable must: line is refused, not skipped"
+rm "$rd/questions.md"
 assert_eq "0" "$(run signoff "$id" no merge)" "signoff_no_merge_unquoted"
 assert_eq "pr:" "$("$DF" conf-get "$C" ship_mode):$("$DF" conf-get "$C" ship_base)" "no merge is pr and sets no ship_base"
 assert_ok "signoff moved the draft steps in" test -f "$rd/chunks/01.md"
