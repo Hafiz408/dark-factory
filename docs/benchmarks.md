@@ -100,6 +100,32 @@ above, and too small to show whether the process pays for itself. Pass means `ex
 - The hidden-check barrier stops an agent that looks, not one that hides what it does. Storing the
   hidden checks outside the run folder until the check stage would be the real fix.
 
+## 2026-12-24: eight simulated users (`2651e5c`)
+
+AI agents playing eight users. Each did one task from its own field with Dark Factory and with plain
+Claude, checked both results against a list written beforehand, and scored them out of 10. Not real
+people, one task each: good for finding problems, not for measuring demand.
+
+| User | Dark Factory | Plain Claude | Would use it | Minutes | Reported cost |
+|---|---|---|---|---|---|
+| Student, beginner | 5 | 9 | no | 9 / 0.5 | $3.29 / $0.41 |
+| Bakery owner, no code | 6 | 8 | no | 16 / 6 | $4.69 / $1.82 |
+| Healthcare analyst | 6 | 8 | occasionally | 21 / 6 | $7.44 / $2.35 |
+| Frontend developer | 6 | 8 | occasionally | 10.5 / 3 | $3.69 / $1.49 |
+| Payments engineer | 7 | 9 | occasionally | 15 / 4 | $4.59 / $1.56 |
+| Engineering manager | 7 | 8 | occasionally | 7.5 / 1.3 | $3.09 / $0.77 |
+| Library maintainer | 7 | 9 | occasionally | 8 / 1 | $2.96 / $0.60 |
+| On-call SRE | 7 | 8 | occasionally | 24 / 5 | $8.38 / $1.63 |
+| **Average** | **6.4** | **8.4** | nobody daily or weekly | about 4x | about 3.6x |
+
+- **Liked:** the questions (8.0 on average) found gaps the users had missed. Quality 7.9.
+- **Disliked:** value 3.8, waiting 4.8, an approval screen that is too long and asks for a profile
+  nobody understood.
+- **Reported trust problems:** "verified" beside two sentences the user had to correct; a follow-up
+  change that skipped the independent check without saying so; a run that quietly became an ordinary
+  Claude session; evidence that never reaches the pull request.
+- The code was rarely better than plain Claude's.
+
 ## Open problems (start here next time)
 
 - Non-technical score target of 8 not reached: "try it" commands that need uninstalled tools,

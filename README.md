@@ -166,6 +166,8 @@ runs: `docs/evaluation.md`, `docs/field-test.md`.
 On three tiny tasks (2026-12-23, newer builds) every run was correct with nothing asked after
 approval, in 4 to 5 minutes and about $2 each; plain Claude was also correct, in about 30 seconds
 and $0.40. For small jobs, use plain Claude.
+Eight simulated users (AI agents, one task each) scored it 6.4 out of 10 against 8.4 for plain
+Claude. They liked its questions most, and would use it now and then, where a mistake is costly.
 All rounds, timings and open problems: [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ## Development

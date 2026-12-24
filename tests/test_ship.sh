@@ -395,6 +395,9 @@ assert_eq "merge: checks failed" "$(cat "$T/mo")" "merge_refuses_red_checks: pla
 case $(cat "$GH_LOG") in *"pr
 merge"*) bad "merge_refuses_red_checks: no merge call";; *) ok "merge_refuses_red_checks: no merge call";; esac
 assert_eq "" "$(df conf-get "$GC" merged)" "merge_refuses_red_checks: nothing recorded"
+# seen on PR 23 (gh 2.76): a cancelled check, one that never ran, is listed as fail but gh exits 0
+assert_eq "3" "$(mrg GH_CHECKS_RC=0 "GH_CHECKS_OUT=$(printf 'test (ubuntu)\tpass\t1m\thttps://x\ntest (macos)\tfail\t15m\thttps://x')")" "merge_refuses_cancelled_checks: exit 3"
+assert_eq "" "$(df conf-get "$GC" merged)" "merge_refuses_cancelled_checks: nothing recorded"
 t0=$(date +%s)
 assert_eq "4" "$(mrg GH_CHECKS_SLEEP=30 DF_CHECKS_WAIT=2)" "merge_pending_exit4: exit 4"
 assert_eq "merge: checks still running" "$(cat "$T/mo")" "merge_pending_exit4: plain reason"
