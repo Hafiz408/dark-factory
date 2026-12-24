@@ -126,6 +126,22 @@ people, one task each: good for finding problems, not for measuring demand.
   Claude session; evidence that never reaches the pull request.
 - The code was rarely better than plain Claude's.
 
+## 2026-12-24: v0.4, first live runs (`7ea9d88`)
+
+| Task | Result | Time | Reported cost | Helpers |
+|---|---|---|---|---|
+| Bugfix, suite already red | pass | 312 s | $2.09 | 4 |
+| Feature | pass | 322 s | $2.03 | 4 |
+| Bakery shopping list (the simulated owner's job) | pass, 15 of 15 totals right | 34 min | $8.08 | 8 |
+
+The bakery run got a blanket `ok` first and asked again about the two risky questions. It took longer
+than its 9 to 18 minute estimate and than v0.3 (16 min, $4.69): two fix rounds, one of them only for
+low findings. A change asked for afterwards was offered as checked or openly unchecked.
+
+One run each. No faster or cheaper on small jobs: skipping the planner saves one helper, not time.
+An independent review then found eight defects in this build (two serious), fixed afterwards and
+covered by tests, not by new live runs. Finish or abort open runs before upgrading.
+
 ## Open problems (start here next time)
 
 - Non-technical score target of 8 not reached: "try it" commands that need uninstalled tools,

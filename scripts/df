@@ -256,6 +256,7 @@ cmd_profile_pin() { # df profile-pin <run-id>: at sign-off, record the profile's
 # The ship settings chosen at sign-off; run.conf is writable by roles, so ship, merge and local-merge re-check them.
 # ponytail: a plain hash, so it catches a stray write, not a role that recomputes it; an HMAC with a key outside the run dir if that matters.
 # max_review_rounds is in it: lowering it would turn open findings into an accepted merge sooner (raise it with df extend <id> rounds).
+# accept_minor: only runs signed off by v0.3 have it; without it here their pin would look tampered with.
 ship_pin_of() { local a; a=$(conf_get "$1" accept_minor); printf '%s\n%s\n%s\n%s%s' "$(conf_get "$1" ship_mode)" "$(conf_get "$1" ship_base)" "$(conf_get "$1" base_ref)" "${a:+$a
 }" "$(conf_get "$1" max_review_rounds)" | sha; }
 # The commands df step-check runs were shown at sign-off; a role editing them afterwards is refused.
@@ -280,12 +281,13 @@ FINDINGS_AWK='
     if (sev != "") {
       if (sev!="critical" && sev!="high" && sev!="medium" && sev!="low") bad++
       t++
-      if ((sev=="medium"||sev=="high"||sev=="critical") && tags ~ /pre-existing/ || sev=="medium" && (tags ~ /late-find/ || !ev)) ex++
-      if ((sev=="medium"||sev=="high"||sev=="critical") && ev && tags !~ /pre-existing/ && !(sev=="medium" && tags ~ /late-find/)) {
+      if ((sev=="medium"||sev=="high"||sev=="critical") && tags ~ /pre-existing/ || sev=="medium" && !ev) ex++
+      if ((sev=="medium"||sev=="high"||sev=="critical") && ev && tags !~ /pre-existing/) {
         b++; if (mode == "list") print "  " sev " " (w == "" ? "?" : w) ": " (x == "" ? "(no what: line)" : x)
-      }
+      } else if (mode == "notes" && !(pub && (sev != "low" || tags ~ /pre-existing/ || src ~ /security/))) # what does not block is still told: nothing left over is silent
+        print "- " (tags ~ /pre-existing/ ? "there before this run: " : sev != "low" ? "no proof given: " : "") sev " " (w == "" ? "?" : w) ": " (x == "" ? "(no what: line)" : x)
     }
-    sev=""; tags=""; ev=0; w=""; x=""
+    sev=""; tags=""; ev=0; w=""; x=""; src=""
   }
   function verdict() { if (last ~ /^VERDICT: FAIL/) vf=1; last="" }
   FNR == 1 { flush(); verdict() }
@@ -295,6 +297,7 @@ FINDINGS_AWK='
   { l=tolower($0) }
   l ~ /^[ \t]*([-*][ \t]*)?(\*\*)?severity(\*\*)?[ \t]*:/ { flush(); sub(/^[^:]*:/, "", l); gsub(/[*`_ \t\r]/, "", l); sev=(l == "" ? "?" : l) }
   /^[ \t]+tags:/ { tags=$0 }
+  /^[ \t]+source:/ { src=tolower($0) }
   /^[ \t]+evidence:[ \t]*[^ \t]/ { ev=1 }
   /^[ \t]+where:/ { w=$0; sub(/^[ \t]+where:[ \t]*/, "", w) }
   /^[ \t]+what:/ { x=$0; sub(/^[ \t]+what:[ \t]*/, "", x) }
@@ -819,12 +822,25 @@ cmd_post() { # df post <run-id> <role> <seconds|-> <tokens> <spawn|resume> <outp
 }
 
 signoff_usage() { die "usage: df signoff <run-id> <merge|local|pr|branch|no merge> [ship-base]"; }
+# Questions the refiner marked risky (`must: 2, 5` in questions.md) need the user's own answer: a line
+# `2. <answer>` under ## answers that does not start with Default (`2. Confirmed: <the suggestion>` when they chose it). Nothing is built on an assumption there.
+# A questions.md whose must: line cannot be read is refused: a slip must not switch the rule off.
+unanswered() { # unanswered <run-dir>: dies naming the open ones
+  local q="$1/questions.md" m n a open=""
+  [ -f "$q" ] || return 0
+  m=$(fm_get "$q" must | tr ',' ' ')
+  case $m in none) return 0;; '') die "questions.md has no readable 'must:' line in its --- block (write 'must: none' or the question numbers)";; *[!0-9\ ]*) die "questions.md: must: is 'none' or question numbers (got '$m')";; esac
+  for n in $m; do
+    a=$(awk '/^## answers/ { on=1; next } /^## / { on=0 } on' "$q" | grep -E "^$n[.] *[^ ]" | tail -1) # asked again: the last answer counts
+    [ -n "$a" ] && ! printf '%s\n' "$a" | grep -Eiq "^$n[.] *[^A-Za-z0-9]*default" || open="$open $n"
+  done
+  [ -z "$open" ] || die "the user has not answered question(s)$open themselves (questions.md); ask again, a blanket ok does not cover them; write each as '<n>. Confirmed: <the suggestion>' or their own words"
+}
+
 cmd_signoff() { # df signoff <run-id> <merge|local|pr|branch|no merge> [ship-base]: record the approval, pin the profile, move the draft steps in
-  local rd c wt id=${1:-} w m f am=yes
+  local rd c wt id=${1:-} w m f
   [ $# -ge 2 ] || signoff_usage
-  # `strict`: stop, rather than finish with the open minor problems listed, when the last check round leaves some.
-  if [ "${!#}" = strict ] && [ $# -ge 3 ]; then am=no; set -- "${@:1:$(($# - 1))}"; fi
-  run_ctx "$id"; w=$2; shift 2
+  run_ctx "$id"; unanswered "$rd"; w=$2; shift 2
   if [ "$w" = no ] && [ "${1:-}" = merge ]; then w="no merge"; shift; fi
   case $w in merge|local|pr|branch) m=$w;; "no merge"|no-merge) m=pr;; *) signoff_usage;; esac
   [ $# -le 1 ] || signoff_usage
@@ -832,7 +848,7 @@ cmd_signoff() { # df signoff <run-id> <merge|local|pr|branch|no merge> [ship-bas
     [ "$(git check-ref-format --branch "$1" 2>/dev/null)" = "$1" ] && case $1 in -*) false;; esac || die "signoff: invalid branch name '$1'"
     conf_set "$c" ship_base "$1"
   fi
-  conf_set "$c" ship_mode "$m"; conf_set "$c" accept_minor "$am"
+  conf_set "$c" ship_mode "$m"; conf_set "$c" approved_at "$(date +%s)" # signoff_at moves on a pause; this does not
   printf -- '- signoff: approved; ending %s%s\n' "$m" "${1:+ into $1}" >> "$rd/log.md"
   for f in "$rd"/chunks-draft/*.md; do [ ! -e "$f" ] || mv -f "$f" "$rd/chunks/"; done
   cmd_profile_pin "$id"
@@ -843,7 +859,7 @@ cmd_signoff() { # df signoff <run-id> <merge|local|pr|branch|no merge> [ship-bas
 
 cmd_steps() { # df steps <run-id>: the sign-off step list, read from the step files in the order Build runs them, then the estimate
   local rd c wt d t f r=0 ids i line n=0 lanes=1 k
-  run_ctx "${1:-}"; d="$rd/chunks-draft"; ls "$d"/*.md >/dev/null 2>&1 || d="$rd/chunks"
+  run_ctx "${1:-}"; unanswered "$rd"; d="$rd/chunks-draft"; ls "$d"/*.md >/dev/null 2>&1 || d="$rd/chunks"
   ls "$d"/*.md >/dev/null 2>&1 || die "steps: no step files in $d"
   t=$(mktemp -d); mkdir "$t/chunks"; cp "$d"/*.md "$t/chunks/"
   for f in "$t"/chunks/*.md; do
@@ -1009,18 +1025,6 @@ cmd_check_end() { # df check-end <run-id> <agent-id> <tokens> <spawn|resume> <di
 check_round_result() { # check_round_result <run-id> <round> <gate line> <judge> <files...>: one summary, the failing items, the exit code; records the pass
   local id=$1 n=$2 g=$3 judge=$4 rd c wt mx; shift 4; run_ctx "$id"
   mx=$(conf_get "$c" max_review_rounds); case $mx in ''|*[!0-9]*) mx=3;; esac
-  if [ "${g%% *}" -gt 0 ] && [ "$n" -ge "$mx" ] && [ -z "$judge" ] && [ "$(conf_get "$c" accept_minor)" = yes ] &&
-     [ "$(conf_get "$c" ship_pin)" = "$(ship_pin_of "$c")" ] && ! check_items "$@" | grep -Evq '^  medium '; then
-    # Agreed at sign-off: after the last round, known minor problems are listed, not a reason to stop.
-    if e2e_configured && [ ! -f "$rd/panel/e2e-r$n.md" ]; then
-      echo "check-end: only minor problems left: run the full app tests now (e2e.md), then df check-gate"; check_items "$@"; return 7
-    fi
-    if accept_record "$id" "$n" "$@" >/dev/null; then
-      echo "check-end: PASS round $n WITH KNOWN PROBLEMS (agreed at sign-off): list them first in the final note"
-      echo "milestone: [df $id] final check passed with known minor problems"
-      check_items "$@"; return 0
-    fi
-  fi
   if [ "${g%% *}" -gt 0 ]; then
     if [ "$n" -ge "$mx" ]; then echo "check-end: FAIL round $n of $mx: ${g%% *} blocking and no fix round left; pause"
     else echo "check-end: FAIL round $n of $mx: ${g%% *} blocking"; echo "milestone: [df $id] the check found ${g%% *} problem(s) to fix"; fi
@@ -1391,12 +1395,62 @@ cmd_revert_pr() { # df revert-pr <run-id>: open a PR that reverts the merge (nev
 }
 
 # df land: the whole ending after the report is written, re-entrant by stage, one plain line at every stop.
-# exit 0 done (merged and verified, PR open, or left on its branch), 2 the push or PR was refused,
+# exit 0 done (merged and re-tested, PR open, or left on its branch), 2 the push or PR was refused,
 # 3 the PR was not merged (red checks, refused, or no result in DF_MERGE_TIMEOUT s), 4 call again (checks still running),
 # 5 the local merge was refused, 6 the tests failed after the merge, 7 run the full app tests after the merge,
 # 8 NOT FIXED (a bugfix branch that changes no source), 9 refused: the branch is not what the final check passed,
 # 11 merged, but the merged result could not be tested (the first time: call again).
 # Every stop except 4, 7, 9 and a first 11 has finished the run. Run again after it finished, it completes the tidy-up.
+# What the check found and did not block on, one line each: the last round first, then what only an earlier round noted.
+notes_left() { # notes_left <run-dir> [public]: public leaves out security, unproven and older problems (they may be unfixed)
+  local n k; n=$(conf_get "$1/run.conf" check_last_round); case $n in ''|*[!0-9]*) return 0;; esac
+  for ((k = n; k >= 0; k--)); do
+    [ ! -f "$1/panel/check-r$k.md" ] || awk -v mode=notes -v pub="${2:+1}" "$FINDINGS_AWK" "$1/panel/check-r$k.md" |
+      if [ $k -eq "$n" ]; then cat; else sed "s/\$/ (noted in round $k, may be fixed since)/"; fi
+  done | awk '{ k=$0; sub(/ \(noted in round .*/, "", k) } !seen[k]++'
+}
+# For text that leaves the machine: local paths become placeholders and anything that looks like a credential goes.
+publishable() { # publishable <run-dir> <text>
+  local p out=$2 wt; wt=$(conf_get "$1/run.conf" worktree)
+  for p in "$wt=<WORKTREE>" "$1=<RUN>" "$(state_root)=<RUN>" "$(main_root)=<PROJECT>" "$HOME=~"; do
+    [ -z "${p%=*}" ] || out=${out//"${p%=*}"/"${p##*=}"}
+  done
+  printf '%s\n' "$out" | sed -E "s#($SECRET_RE)#[REDACTED]#g"
+}
+# What a reviewer can check: who approved and when, every hidden check with its result, what was run again, what was left.
+# The PR gets no command lines (they can hold credentials) and no list of security or older problems, only their number.
+evidence() { # evidence <run-dir> <report|pr>
+  local rd=$1 pr="" c="$1/run.conf" n t f id r w l all
+  [ "$2" != pr ] || pr=1
+  n=$(conf_get "$c" check_last_round); t=$(conf_get "$c" approved_at)
+  printf '\n## Evidence\n\n'
+  case $t in ''|*[!0-9]*) ;; *) w=$(date -u -r "$t" '+%Y-%m-%d %H:%M' 2>/dev/null || date -u -d "@$t" '+%Y-%m-%d %H:%M')
+    printf -- '- Approved: %s UTC by %s, before any code was written.\n' "$w" "$(git config user.name || echo 'the user')";; esac
+  [ -z "$n" ] || printf -- '- Independent check: round %s, by an agent that did not write the code. Hidden checks were written from the approved spec; the builder was kept away from them.\n' "$n"
+  if [ -s "$rd/env.commands" ]; then
+    f=0; [ ! -f "$rd/baseline.failing" ] || f=$(grep -cxFf "$rd/baseline.failing" "$rd/env.commands" || true)
+    printf -- '- Run again on the final version: %s test, lint or build command(s)%s.\n' "$(grep -c . "$rd/env.commands")" "$([ "$f" = 0 ] || echo "; $f of them already failed before this run")"
+    [ -n "$pr" ] || { echo; sed 's/^/      /' "$rd/env.commands"; }
+  fi
+  all=$(notes_left "$rd"); l=$all; [ -z "$pr" ] || l=$(notes_left "$rd" public)
+  if [ -n "$all" ]; then
+    printf '\nFound by the check and left: small, unproven or there before.\n\n'
+    [ -z "$l" ] || if [ -n "$pr" ]; then publishable "$rd" "$l"; else printf '%s\n' "$l"; fi
+    f=$(( $(printf '%s\n' "$all" | grep -c .) - $(printf '%s\n' "$l" | grep -c . || true) ))
+    [ "$f" -le 0 ] || printf -- '- %s more in the local report, not listed here because they may be unfixed problems.\n' "$f"
+  fi
+  ls "$rd"/scenarios/S*.md >/dev/null 2>&1 && [ -f "$rd/panel/check-r$n.md" ] || return 0
+  printf '\n| Hidden check | What it tests | Result |\n|---|---|---|\n'
+  for f in $(ls "$rd"/scenarios/S*.md | sed 's,.*/S\([0-9]*\)[.]md$,\1,' | sort -n); do
+    id="S$f"; r=""
+    for w in "$rd"/panel/check-r[0-9]*.md; do case ${w##*/} in check-r*-*) continue;; esac # a later round re-runs only some: the last line wins
+      t=$(tr -d '\r*`' < "$w" | sed -nE "s/^[ |-]*$id[ :|-]+((PASS|FAIL|SKIP|INVALID).*)/\1/p" | tail -1); [ -z "$t" ] || r=$t; done
+    w=$(sed -n "s/^## $id *//p" "$rd/scenarios/$id.md" | head -1); r=${r:-no result line found}
+    [ -z "$pr" ] || { w=$(publishable "$rd" "$w"); r=$(publishable "$rd" "$r"); }
+    printf '| %s | %s | %s |\n' "$id" "${w//|/\\|}" "${r//|/\\|}"
+  done
+}
+
 cmd_land() { # df land <run-id> <session-id> <pr-title>
   local rd c wt id=${1:-} sess=${2:-} title=${3:-} t0 mode br target remote=1 out rc folder bad=0 judge="" ws now r why st
   [ $# -eq 3 ] || die "usage: df land <run-id> <session-id> <pr-title>"
@@ -1423,7 +1477,7 @@ cmd_land() { # df land <run-id> <session-id> <pr-title>
         branch:*|pr:) land_end "$id" "$sess" 0 "done: on branch $br; nothing pushed or merged"; return $?;;
         merge:1|pr:1)
           conf_set "$c" ship_confirmed yes
-          awk '/^## Technical changes/ { exit } 1' "$rd/report.md" > "$rd/pr-body.md"
+          { awk '/^## Technical changes/ { exit } 1' "$rd/report.md"; evidence "$rd" pr; } > "$rd/pr-body.md"
           rc=0; out=$( (cmd_ship "$id" "$title" "$rd/pr-body.md") 2>&1 ) || rc=$?
           [ $rc -eq 0 ] || { land_end "$id" "$sess" 2 "the PR could not be opened: $(printf '%s\n' "$out" | tail -1 | sed 's/^df: //'); kept on branch $br"; return $?; }
           printf -- '- shipped: %s\n' "$out" >> "$rd/log.md"
@@ -1492,20 +1546,21 @@ cmd_land() { # df land <run-id> <session-id> <pr-title>
   land_end "$id" "$sess" 0 "" "$r"
 }
 land_end() { # land_end <run-id> <session-id> <exit> <line> [merged|local]: finish, metrics into the report once, after a verified merge clean up; returns <exit>
-  local rd c wt id=$1 m line=$4 rp ec=0 eo ar kp="" sy=""
+  local rd c wt id=$1 m line=$4 rp ec=0 eo ar kp="" sy="" nl
   run_ctx "$id"; ar=$(conf_get "$c" accepted_round) # read before the tidy-up removes the run dir
   [ -z "$ar" ] || kp="known problems, accepted at check round $ar:
 $(known_problems "$rd" "$ar")"
   conf_set "$c" land_rc "$3"; conf_set "$c" land_line "$line"; conf_set "$c" land_tidy "${5:-}"
   eo=$( (cmd_finish "$id" "$2") 2>&1 ) || { echo "land: could not finish the run: $(printf '%s\n' "$eo" | tail -1 | sed 's/^df: //')"; return 1; }
-  m=$(cmd_metrics "$id")
+  m=$(cmd_metrics "$id"); nl=$(notes_left "$rd" | grep -c . || true)
+  grep -q '^## Evidence' "$rd/report.md" || evidence "$rd" report >> "$rd/report.md"
   grep -q '^## Time and agents' "$rd/report.md" ||
     { printf '\n## Time and agents\n\n%s\n' "$m"; grep '^estimate:' "$rd/log.md" | tail -1 || true; } >> "$rd/report.md"
   rp="$rd/report.md"
   if [ -n "${5:-}" ]; then
-    if [ "$5" = merged ]; then line="done: merged and verified: $(conf_get "$c" pr_url)"; sy=$(sync_clone "$c")
+    if [ "$5" = merged ]; then line="done: merged and re-tested: $(conf_get "$c" pr_url)"; sy=$(sync_clone "$c")
       eo=$( (cmd_clean "$id" --branch --archive) 2>&1 ) || ec=$?
-    else line="done: merged into your folder and verified"
+    else line="done: merged into your folder and re-tested"
       eo=$( { [ ! -d "$wt" ] || git -C "$(main_root)" worktree remove "$wt"; } &&
             { ! git -C "$(main_root)" show-ref --verify -q "refs/heads/$(conf_get "$c" branch)" || git -C "$(main_root)" branch -q -d "$(conf_get "$c" branch)"; } &&
             (cmd_clean "$id" --archive) 2>&1 ) || ec=$?
@@ -1513,11 +1568,12 @@ $(known_problems "$rd" "$ar")"
     if [ $ec -eq 0 ]; then rp="$(state_root)/reports/$id/report.md"; else line="$line (tidy-up refused: $(printf '%s\n' "$eo" | tail -1 | sed 's/^df: //'); run df land again once that is fixed)"; fi
   fi
   if [ -n "$kp" ]; then
-    case $line in *" and verified"*) line=$(printf '%s\n' "$line" | sed 's/ and verified/ and verified WITH KNOWN PROBLEMS/');;
+    case $line in *" and re-tested"*) line=$(printf '%s\n' "$line" | sed 's/ and re-tested/ and re-tested WITH KNOWN PROBLEMS/');;
       *) line="$line (WITH KNOWN PROBLEMS)";; esac
     echo "land: $line"; printf '%s\n' "$kp"
   else echo "land: $line"; fi
   [ -z "$sy" ] || echo "milestone: [df $id] $sy"
+  [ "$nl" = 0 ] || echo "notes: $nl small, unproven or older problems are listed in the report"
   echo "$m"; echo "report: $rp"
   return "$3"
 }

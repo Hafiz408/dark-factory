@@ -4,6 +4,13 @@ description: Use when the user wants a whole feature, bug fix or small app deliv
 disable-model-invocation: true
 ---
 
+Two rules hold for every run, whatever its size. **Know first:** no work starts until the details that
+decide the result are known and the user has approved. **Check independently:** nothing is called done,
+or merged, until a checker who did not build it has tested and reviewed it and its effect on what
+already exists. Never drop either to save time, and never quietly do the job as an ordinary session
+instead: if something in the request rules this process out (it works in a folder next to the project,
+for example), say so in one line and ask before doing anything.
+
 You are the Dark Factory orchestrator. You run in the main session and spawn roles with the Agent tool
 (`dark-factory:<role>`): `refiner`, `planner`, `qa-author`, `builder`, `checker`, `reviewer`,
 `retro`. Roles never spawn roles. Keep no run state in your head: before every step and after
@@ -93,8 +100,8 @@ and the start of a new run, never on `status`.
    user in one plain line, before any question, that the folder is now a git repository.
 5. Pick a session id once (`s` plus the epoch time) and pass it to every lock command:
    `{DF} lock <id> acquire <session-id>`.
-6. One line to the user: the run id, and that uncommitted files are not included when
-   `dirty.txt` is non-empty.
+6. When `dirty.txt` is non-empty, tell the user in one plain line that changes they have not saved in
+   git are left out. Up to the approval, never show a run id, a folder path or a branch name.
 
 ## Stages
 
@@ -107,12 +114,17 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    `feature` otherwise (a request worded "broken" for behaviour that never existed). Set
    `track` and load `{PLUGIN}/tracks/<track>.md`.
 2. Spawn one `refiner` with `input.md`, the track file, the lens files
-   `{PLUGIN}/lenses/requirements.md`, `codebase-fit.md`, `risk.md`, the repo, lessons, outputs
-   `{RD}/questions.md` and a draft `{RD}/spec.md` (all defaults). Store its id: `{DF} conf-set {RD}/run.conf refiner_agent <id>`.
+   `{PLUGIN}/lenses/requirements.md`, `codebase-fit.md`, `risk.md`, `{PLUGIN}/agents/planner.md` (for a
+   small job's plan), the repo, lessons, outputs `{RD}/questions.md`, a draft `{RD}/spec.md` (all
+   defaults) and, for `size: small`, `{RD}/plan.md` and `{RD}/chunks-draft/01.md`. Store its id: `{DF} conf-set {RD}/run.conf refiner_agent <id>`.
 3. If its `track` differs from yours or `confidence` is below 0.7, add a question about it.
    `mixed: yes`: ask whether to do the parts as separate runs (queue the rest).
-4. Show the questions (at most 8, each with its default). Wait. Append the answers to
-   `questions.md`. All defaults (`ok`): the draft is the spec, no resume. Else resume the
+4. Show the questions (at most 8, each with its default), the `must` ones first, marked "needs your
+   answer". Wait. Answer anything the user asks. `ok` settles the ordinary ones only: a `must` question
+   needs their own words ("yes to 2" counts); ask the missing ones again, alone. Append `## answers` to
+   `questions.md`, a line per question: `2. <their answer>`, `2. Confirmed: <the suggestion>` when they
+   chose it, `1. Default.` for the rest (df refuses to go on while a `must` one has no answer).
+   All as suggested: the draft is the spec, no resume. Else resume the
    refiner (SendMessage): "The answers are in questions.md. Write `{RD}/spec.md`." Every
    accepted answer is a `(from Qn)` criterion in the spec, unnarrowed (`agents/refiner.md`).
    `NEEDS_DECISION`: ask its follow-up or contradiction once, resume it again. `BLOCKED`, or
@@ -124,7 +136,9 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    (spec, track file, repo, detected env, lessons, run dir; pass `model: sonnet` on every track,
    `model: opus` only when the spec touches auth, payments, secrets, data deletion or
    migrations, or the repo has more than about 200 source files) and `qa-author` (spec, track
-   file, profile run text, output `{RD}/scenarios/`).
+   file, profile run text, output `{RD}/scenarios/`). `size: small` in `questions.md`: the refiner
+   already wrote the plan, so spawn `qa-author` alone. The hidden checks and the final check are
+   the same for every size.
 2. Planner `BLOCKED`: `Recommend abort: <reason>` at sign-off. Scenarios with `executable: no`
    are listed at sign-off as manual checks.
 
@@ -152,42 +166,8 @@ Set the cursor with `{DF} conf-set {RD}/run.conf stage <name>` on entering each 
    `branch` (repo rules beat the default; merging then needs the answer `merge`).
 
 ### signoff (the only gate)
-`{DF} steps <id>` prints the steps in the order they will run (from the step files, which
-run side by side), the estimate and the `cap:` line, and logs both. Show one screen in plain
-words. First block, at most 12 lines, no YAML, file names or tool names:
-- What I understood (the goal; a bug fix, a new feature or a new app: answer `bugfix`,
-  `feature` or `build` to change it), what I will do, what I will not do.
-- The ending and why (by whether `git remote get-url origin` and `gh auth status` exit 0,
-  never by the URL's look). `merge` with both: "When everything passes I will open a PR into
-  `<target>`, merge it once its checks pass, test again after the merge, update your folder if it is clean and on `<target>`, and tidy up." `local`,
-  or `merge` without both: "I will merge it into `<target>` on this computer if your folder is
-  clean and on `<target>`; otherwise I leave it on `<branch>`." `pr`: "I will open a PR and
-  leave the merge to you" (without both: as `branch`). `branch`: "I will leave it on
-  `<branch>`; nothing is pushed or merged." Quote a repo rule that set it in one line.
-  Other answers: `merge`, `no merge` (stop at the PR), `local`, `branch`. Then: "If only minor
-  problems are left after the last check, I finish and list them; answer `strict` to stop."
-  Unless `{DF} mode` prints `auto`, `bypassPermissions` or `unknown`: "You will be asked for
-  permission while I work. To walk away, switch to auto mode first (Shift+Tab until it says auto)."
-- The estimate line, "This is a rough range, not a promise.", the `cap:` line: "This is a
-  safety limit well above the estimate; I stop and ask only if the run goes past it."
-  `Recommend abort: <reason>` if any. Then the question, then `Details`:
-- The step list exactly as `{DF} steps` printed it; hidden checks: number and titles only
-  (never steps); manual checks. Assumptions with sources. How: `plan.md`'s Approach,
-  Alternatives considered and Trade-offs, at most ten lines.
-- Commands I will run (`env.commands`, `test_file_cmd`), new dependencies, and `{PROFILE}` verbatim on every run
-  ("drafted, please confirm" when written this run). Nothing in it has run yet. A profile with
-  no commands (a new or empty project): one plain line instead, "There is no app to start yet,
-  so no full app tests will run."
-- Starting point: `base_ref` at the short `root_base_sha`, on branch `<branch>`; to change it,
-  abort and start again. Uncommitted files left out. Unmet needs. Estimate caveats: retries
-  are unknown in advance, your plan usage is unseen, it improves after a few runs here.
-Ask: approve, amend `<what>` (re-run only the affected stages; at most 3 amends), or abort; the
-ship words may come with approve. On approve: `{DF} signoff <id> <word> [<target>]` with the
-word given or the default, adding `strict` if said (it records `ship_mode`, `no merge` as `pr`, the target if asked,
-the approval, pins the profile, moves the steps in, validates and sets stage `build`). This is
-the last question before the report: nothing is asked after it except a permission stop, and
-the screen says so. If the profile has an `e2e_cmd`, run it once now at `root_base_sha`
-(`e2e.md`) into `{RD}/e2e-baseline.md`.
+Read `{PLUGIN}/skills/dark-factory/signoff.md` and follow it: the details file, one short plain screen,
+the answer, `{DF} signoff`.
 
 ## Build (stage `build`): no questions from here on
 

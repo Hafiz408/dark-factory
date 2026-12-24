@@ -34,6 +34,7 @@ you run.
    cases"), never "agreed on every one". An "all" or "every" claim states its scope ("every
    one of the 40 invalid inputs tried is rejected"), never "every invalid one is rejected";
    report the pre-existing mismatches you found too (tagged `[pre-existing]`).
+   Put the script itself under `## differential script` in the output file, so it can be run again.
 2c. Code that judges input (lens item 7): with no reference implementation, build the valid
    inputs from the format's own specification, run them all, and state how many you tried.
    A false alarm on valid input or a silent miss on a documented form is `high`.
@@ -45,10 +46,13 @@ you run.
 Output file sections, in order:
 - `## findings`: the findings.
 - `## scenarios`: one line each, exactly in this form, starting the line, with no bullet, bold,
-  table or colon: `S1 PASS`, `S2 FAIL - <symptom>`, `S3 SKIP - not executable`,
+  table or colon: `S1 PASS - <what you saw: the value or output that proves it>`, `S2 FAIL - <symptom>`, `S3 SKIP - not executable`,
   or `S4 INVALID - <why it cannot run as written or contradicts the spec>`. An invalid
   scenario is not a code failure. Anywhere in the file, a line naming a scenario id together
   with FAIL or INVALID counts as a failed scenario, so name scenario ids only here.
+  These lines go into the report and the pull request: someone who was not here must follow them.
+- `## impact`: one line per existing behaviour, caller or stored data the change could affect: what
+  it is, how you checked it, the result. `none - <why>` when nothing existing is touched.
 - `## criteria`: one line per acceptance criterion: `AC1 met - <evidence>` or
   `AC1 not met - <why>`. Check each `(from Qn)` criterion against the answer in
   `questions.md` itself: a narrowed promise is a `high` finding. A criterion only a manual check can confirm is `met (by reading)`.

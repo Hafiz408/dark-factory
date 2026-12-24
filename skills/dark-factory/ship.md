@@ -5,7 +5,7 @@ SKILL.md: literal absolute paths, no shell variables, no assistant text beside a
 No question to the user here: the ship mode was chosen at sign-off. The only stop is a
 permission denial.
 
-When check-end said `WITH KNOWN PROBLEMS` (or the user accepted them), the report's
+When the user accepted a known problem (`{DF} accept`), the report's
 anything-left section and the first lines of the final note name each one in plain words
 with its `where` location (`{DF} land` refuses a report without them and prints them again).
 
@@ -15,15 +15,21 @@ Write `{RD}/report.md`, plain words first:
 - `## What changed`: one bullet per acceptance criterion in `spec.md` (the `(from Qn)` ones
   included) that the checker's `## criteria` marks met, as user-visible behaviour. A criterion not met or not checked is
   listed last, marked "not confirmed", with the reason.
+- `## What could be affected`: the checker's `## impact` lines in plain words: each existing
+  behaviour, person or data touched, and how it was checked.
 - `## How it was checked`: hidden checks passed (x of y, manual ones listed), tests added and
   the full suite result, the full app tests result (or `e2e: not configured`, never described
   as a pass), check rounds used, any differential check with its number of cases tried.
 - `## Anything left`: open low findings (the "what to delete" list), assumptions taken,
   failures that were already there before the run, manual checks for the user, technical
   leftovers, and (added after the retro) its plugin proposals from `proposals-new.md`.
+- Everything above `## Technical changes` is also the pull request's text, which may be public: no
+  commands, credentials or local paths there, and an unfixed security problem goes under
+  `## Technical changes` and in the final note, never above.
 - `## Technical changes`: modules touched, new dependencies, schema, config, migrations.
 - Then: outcome per step (PASS, BLOCKED, SKIPPED), findings left with severity, and one
-  sentence stating whether the branch is green. No time, agent or token numbers (land adds them).
+  sentence stating whether the branch is green. No time, agent or token numbers and no `## Evidence`
+section (land adds them, and puts the evidence in the pull request too).
 Counts of acceptance criteria shown to the user count only the user's own (`AC` lines without
 `(derived)`).
 If `{DF} fixed <id>` exits non-zero (a bugfix branch that changes no source), the first line is
@@ -55,7 +61,7 @@ merged result, runs `{DF} finish`, appends `## Time and agents` (the metrics lin
 estimate) to the report, and after a verified merge removes the working copy and local
 branch and archives the run to `reports/<id>/`. `branch`: nothing is pushed or merged. It
 prints one `land:` line, the metrics line and the report path. Exit codes:
-- 0: done (merged and verified, PR open, or on its branch; a `tidy-up refused` note: fix what
+- 0: done (merged and re-tested, PR open, or on its branch; a `tidy-up refused` note: fix what
   it says, then `{DF} land` again, which completes the tidy-up). 8: NOT FIXED (a bugfix branch that
   changes no source; nothing shipped): put that line on top of the report.
 - 4: the checks are still running: run the same `{DF} land` again (df bounds each call and the
@@ -93,9 +99,21 @@ In order:
 - How it was checked, one line: "<n> checks passed, tests <before>→<after>, re-tested after
   merge" (drop the last part when not merged). Any "all" or "every" claim states its scope
   ("of 500 generated cases"), and problems found that were already there are named.
-- Copy "at least ..." or "unknown" for tokens exactly as the metrics line says it.
-- Time, agents and "agent tokens, excluding this conversation" from the metrics line, against
-  the estimate.
-- A leftover only when the user must act on it.
+- Time from the metrics line, against the estimate. Agents, and
+  "agent tokens, excluding this conversation", stay in the report.
+- When land printed a `notes:` line, one line: how many small, unproven or older problems are listed in the
+  report, and the most important one in plain words.
+- Any other leftover only when the user must act on it.
 - `Full report: <the report path land printed>`.
 Plugin proposals and technical leftovers go only in the report, never in the note.
+Never write "verified", "done" or "ready" beside something the user must still correct: that is an open
+problem, and an open problem pauses the run instead. Things to decide or do outside this work
+(a deploy step, a manual check) are named as exactly that.
+
+## 7. After the note: follow-up requests
+
+The user may ask for a change once the run has ended. The process is over, so nothing checks it
+unless you say so. Answer in one line before touching anything: "I can make that change now, but
+nobody independent would check it. Reply `check it` for a checked run, or `just do it`." `check it`: a new
+run with the change as its request (the earlier spec and answers as input). `just do it`: make it, run
+the tests, and say in the reply that it was not independently checked. A question is only answered.

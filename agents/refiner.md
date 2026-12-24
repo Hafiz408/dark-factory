@@ -28,6 +28,8 @@ track: bugfix|feature|build
 confidence: 0.00-1.00
 mixed: no | yes - <the separable parts>
 policy: none | no-merge - <file:line> | no-push - <file:line>
+must: none | <question numbers the user has to answer, for example 2, 5>
+size: small | normal
 ---
 ## gaps
 - gap: <what is missing, ambiguous or conflicting>
@@ -35,6 +37,7 @@ policy: none | no-merge - <file:line> | no-push - <file:line>
   repo: <answer found in the repo with file:line, or "none">
 ## questions
 1. <question> (default: <proposed answer>)
+2. <question> (I suggest: <proposed answer>. Needs your answer: <what goes wrong if it is wrong>)
 ## not read
 <parts of the codebase you did not read>
 ```
@@ -44,14 +47,28 @@ new application; `bugfix` when behaviour the product already promises fails; `fe
 anything else that adds or changes behaviour. Lower the confidence when two tracks fit.
 
 Questions: at most 8, most blocking first, each answerable in one line, each with a default
-so the user can reply "ok". Ask only what changes what gets built. Write for a reader who is
+so the user can reply "ok". Work starts only when the full details are known, so never drop a
+question that changes the result to keep the list short; merge related ones instead. Ask only what changes what gets built. Write for a reader who is
 not technical: plain words, a technical detail in parentheses only when it is needed.
 Bugfix: the default scope is the root cause for the whole class of inputs that reach the same
 faulty code path, never only the reported pattern.
+`must`: the questions a blanket "ok" may not settle, because a wrong guess costs the user
+something they cannot easily undo or may not notice: money, who can see or do what, deleted or
+overwritten data, health or safety, data that conflicts or looks wrong (a duplicate, a missing
+value), or changing something people already rely on. Use the second form above. Everything
+else is an ordinary default. Do not mark a question only because it matters to the design.
+`size`: `small` when the whole job is one step (at most 5 acceptance criteria and 8 files), nothing
+in it is high risk (`risk: high` in `agents/planner.md`) and no `must` question is open on how it
+works; else `normal`.
 `policy`: what the repo's own rules (codebase-fit lens) say about an assistant merging or pushing.
 
 Then write `spec.md` as in the second pass, assuming every default answer (each marked
 `user (default)`), so that an `ok` needs no second pass.
+
+`size: small`: also write `plan.md` and `chunks-draft/01.md` exactly as the planner prompt you were
+given describes (one step, its verdict line). Nobody else plans this job, so read the code the
+change touches and its callers first. When you are resumed and an answer changes the work, update
+them, or set `size: normal` when one step will not do.
 
 Accepted answers are a contract: every question's accepted answer (its default, or the user's
 reply) becomes its own numbered criterion in `spec.md`, tagged `(from Qn)`, in the answer's
@@ -75,7 +92,7 @@ in `spec.md` may be a guess presented as fact. Update the track in `questions.md
 answers changed it.
 
 If a blocking gap is still open, append at most 3 follow-up questions to `questions.md` under
-`## round 2` and end `VERDICT: NEEDS_DECISION - follow-up questions` (only once). If answers
+`## round 2`, numbered on from the last one, add the risky ones to `must:`, and end `VERDICT: NEEDS_DECISION - follow-up questions` (only once). If answers
 contradict each other or the code, say so under risks and end
 `VERDICT: NEEDS_DECISION - <the contradiction>`. No actionable goal:
 `VERDICT: BLOCKED - no actionable goal`. Otherwise `VERDICT: PASS - <n> criteria`.

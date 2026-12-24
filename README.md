@@ -1,9 +1,11 @@
 # Dark Factory
 
-**Say what you want, answer a few questions, approve once, and walk away.** It builds the
-change, checks it, merges it, tests it again and tells you in plain words what happened.
+**It starts only when it knows the full details, and nothing counts as done until someone other
+than the builder has checked it.** You say what you want, answer its questions, approve once and walk
+away. It builds the change, tests and reviews it, checks what else it could affect, merges it, tests
+again and tells you in plain words what happened.
 
-A Claude Code plugin. v0.3, open source, MIT. macOS, Linux, WSL.
+A Claude Code plugin. v0.4, open source, MIT. macOS, Linux, WSL.
 
 ## Why use it
 
@@ -15,7 +17,9 @@ checked without watching it.
 | You | steer as it goes | reply twice, then leave |
 | "Done" means | what Claude decides | what you approved before it started |
 | Who checks the work | the one who wrote it | a separate checker, with tests the builder never sees |
-| At the end | changes to review | merged (or left on a branch), re-tested, plain note, undo |
+| Risky guesses | made for you, mentioned later | asked first: money, access, deleting, odd data, changed behaviour |
+| If a real problem is left | up to you to spot | never merged: it shows you and you decide. Small, unproven or older ones are listed in the report |
+| At the end | changes to review | merged (or left on a branch), re-tested, plain note, undo, evidence in the pull request |
 | Speed | minutes | about 4 to 20 times slower (see Results), and uses more of your plan |
 
 ```mermaid
@@ -61,13 +65,14 @@ Without it, a run stops at the first permission question while you are away.
 
 | When | Say | What happens |
 |---|---|---|
-| It asks questions | `ok` | Takes every suggested default |
-| | `2: use SQLite` | Changes answer 2, keeps the rest |
+| It asks questions | `ok` | Takes the suggested answers, except for questions marked "needs your answer" |
+| | `yes to 1. 2: use SQLite` | Confirms 1, changes 2, keeps the rest |
+| | any question of your own | It answers first. Nothing starts until you approve |
 | It shows the plan | `approve` | Starts work; nothing more is asked |
-| | `amend <what>` or `abort` | Adjusts the plan, or stops with nothing built |
+| | what to change, or `abort` | Adjusts the plan, or stops with nothing built |
+| | `details` | Shows the technical side: steps, commands, alternatives |
 | | `approve, no merge` | Opens the PR and leaves merging to you |
 | | `approve, local` or `approve, branch` | Merges on this computer only, or just leaves a branch |
-| | `approve, strict` | Stops rather than finish with minor problems left |
 
 The plan includes a time **estimate** (a rough range, not a promise) and a safety limit. Runs
 take from about ten minutes to an hour. It works in a sibling folder next to your project, so
@@ -95,7 +100,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    R["Questions writer"] --> P["Planner"]
+    R["Questions writer (plans small jobs too)"] --> P["Planner (bigger jobs)"]
     R --> H["Hidden-test writer"]
     P --> B["Builder: tests first, then code"]
     B --> C["Checker"]
@@ -113,9 +118,8 @@ flowchart TD
     S["A step or the final check fails"] --> T{"Tries left?"}
     T -->|"yes: up to 3 per step, 3 check rounds"| F["Fix and check again"]
     F --> S
-    T -->|"no, or time limit reached"| L{"Only minor problems after the last check?"}
-    L -->|"yes, and not strict"| D(["Finish and list them first"])
-    L -->|"no"| P(["Pause. Nothing is merged. Say resume"])
+    T -->|"no, or time limit reached"| P(["Pause. Nothing is merged. It shows what is left"])
+    P --> Y(["You decide: try again, accept a minor one, or stop"])
 ```
 
 ## After the run
@@ -124,6 +128,7 @@ flowchart TD
 |---|---|
 | See what happened | Read the final note; it points to the full report |
 | Undo | Say `revert` (GitHub PR) or `undo` (local merge) |
+| Change something afterwards | Ask. It offers a checked run, or a quick change it says is unchecked |
 | Know why a PR was not merged | The note says: its checks failed or were too slow, and it stays open |
 | See where a run is | `/dark-factory:dark-factory status` |
 | Continue a paused run | `/dark-factory:dark-factory resume` (say `take over` if it says the run is live and no other window is on it) |

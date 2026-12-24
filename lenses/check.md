@@ -43,6 +43,9 @@ breaks it). No evidence, no blocking finding.
 Checks 6 and 7 run in full once, in round 1, within about 5 minutes; later rounds re-test only
 the fix diff and what failed.
 
+10. **What the user will read or send** (`source: correctness`): a report, page, README, message or
+   help text the work produces. Compare each number and claim with the data or the behaviour.
+
 ## Severity rubric
 
 | Finding | Severity |
@@ -52,6 +55,7 @@ the fix diff and what failed.
 | Wrong behaviour on a reachable input; public interface changed with a consumer not updated | high |
 | A checker flags ordinary valid input or misses a documented form; an accepted answer or the input narrowed | high |
 | The same, only for a contrived combination of rare constructs | low |
+| A false or misleading statement in text the work delivers; something the user must do that failed when tried | medium |
 | A real defect with limited reach; reinvented stdlib; fix wider than its cause | medium |
 | A differential mismatch on the fixed code path | medium |
 | A differential mismatch elsewhere (`adjacent`) | low |

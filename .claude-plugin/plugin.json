@@ -1,6 +1,6 @@
 {
   "name": "dark-factory",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Asks the questions Claude would otherwise assume, gets one sign-off, then builds, checks, merges and re-tests unattended.",
   "author": { "name": "Hafiz408" },
   "license": "MIT"
