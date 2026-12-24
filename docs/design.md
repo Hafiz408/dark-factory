@@ -10,10 +10,11 @@
    run hidden tests, reviewed the change and checked its impact on what exists. A small one-step job
    (`size: small`) skips only the separate planner. A proven problem of medium severity or above left
    after the last round pauses the run; only the user's yes (`df accept`) lets it through. What does not
-   block (low, unproven, or there before) is listed by the script in the report, the pull request and
-   the closing lines, so nothing left over is silent.
+   block (low, unproven, or there before) from any round is listed by the script in the local report and
+   counted in the closing lines, so nothing left over is silent. The pull request gets no command lines and
+   only the number of security, unproven and older problems: they may be unfixed, and it may be public.
 
-`df land` writes the evidence (approval, hidden checks with results, commands; local paths and credentials removed) into the report and the
+`df land` writes the evidence (approval, hidden checks with results, what was left) into the report and the
 pull request. It is written for everyone: plain words on screen, technical detail in `details.md`.
 The reasons are in `benchmarks.md` (eight simulated users).
 

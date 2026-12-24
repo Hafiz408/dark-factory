@@ -30,7 +30,8 @@ newrun() { # newrun <repo> <ship word>: a run at stage check, signed off, with o
   printf '# Report\n## What changed\n- c\n## Technical changes\n- c.txt\n' > "$rd/report.md"
   printf '## S1 Adds | keeps\nproves: AC1\n' > "$rd/scenarios/S1.md"; printf '## S2 By hand\n' > "$rd/scenarios/S2.md"
   { printf '## findings\n- severity: low\n  source: correctness\n  where: c.txt:9\n  what: short name\n- severity: medium\n  source: impact\n  where: old.txt:1\n  what: old bug\n  evidence: x\n  tags: [pre-existing]\n'
-    printf '## scenarios\n- **S1**: PASS - printed 4 in %s\nS2 SKIP - not executable\nVERDICT: PASS - 1\n' "$wt"; } > "$rd/panel/check-r1.md"; printf 'S1 FAIL - old round\n' > "$rd/panel/check-r0.md"
+    printf '## scenarios\n- **S1**: PASS - printed 4 in %s\nS2 SKIP - not executable\nVERDICT: PASS - 1\n' "$wt"; } > "$rd/panel/check-r1.md"; { printf -- '- severity: low\n  source: goal\n  where: c.txt:9\n  what: short name\n- severity: low\n  source: goal\n  where: c.txt:3\n  what: early note\n- severity: low\n  source: security\n  where: c.txt:4\n  what: round zero secret\n'
+    printf -- '- severity: critical\n  source: security\n  where: c.txt:5\n  what: unsafe input\nS1 FAIL - old round\nS3 SKIP - by hand\n'; } > "$rd/panel/check-r0.md"; printf '## S3 Rejects a missing token:\n' > "$rd/scenarios/S3.md"
   printf 'cd %s && true DB_PASSWORD=hunter2\nfalse || true\n' "$wt" >> "$rd/env.commands"; echo 'false || true' > "$rd/baseline.failing"; df "$1" profile-pin "$id"; df "$1" conf-set "$rd/run.conf" check_last_round 1
   echo "$id"
 }
@@ -48,17 +49,23 @@ assert_ok "pr body is the report before Technical changes" grep -q "What changed
 # the evidence goes where a reviewer sees it: the PR body and the report
 B1=$(ls -d "$SC/reports/$A"); assert_ok "report: evidence section" grep -q '^## Evidence' "$B1/report.md"
 assert_ok "evidence: who approved and when" grep -Eq '^- Approved: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC by t\b' "$B1/report.md"
-assert_ok "evidence: each hidden check with its result and what was seen" grep -qF '| S1 | Adds \| keeps | PASS - printed 4 in <WORKTREE> |' "$B1/report.md"
+assert_ok "evidence: each hidden check with its result and what was seen" grep -qF '| S1 | Adds \| keeps | PASS - printed 4 in <WORKTREE> |' "$T/prbody"
 assert_ok "evidence: a skipped check is shown as skipped" grep -qF '| S2 | By hand | SKIP - not executable |' "$B1/report.md"
 assert_ok "evidence: the commands of the final check" grep -qF 'test -z "$DF_RED"' "$B1/report.md"
 assert_eq "1" "$(grep -c '^## Evidence' "$B1/report.md")" "evidence is written once"
 assert_ok "the PR body carries the evidence" grep -q '| S1 | Adds' "$T/prbody"
 assert_fail "the PR body has no password from a command" grep -q hunter2 "$T/prbody"
 assert_fail "the PR body has no local path" grep -qF "$T" "$T/prbody"
-assert_ok "evidence: a command that failed before the run says so" grep -q 'false || true .*already failing before this run' "$T/prbody"
+assert_ok "evidence: a command that failed before the run says so" grep -q '1 of them already failed before this run' "$T/prbody"
+assert_ok "evidence: the commands themselves are in the local report" grep -q hunter2 "$B1/report.md"
 assert_ok "evidence: small notes are listed" grep -q '^- low c.txt:9: short name' "$T/prbody"
-assert_ok "evidence: problems that were there before are listed as such" grep -q '^- there before this run: medium old.txt:1: old bug' "$T/prbody"
-assert_contains "notes: 2 small or older problems are listed in the report" "$(cat "$T/out0")" "land says how many notes are left"
+assert_ok "evidence: problems that were there before are listed in the local report" grep -q '^- there before this run: medium old.txt:1: old bug' "$B1/report.md"
+assert_fail "the PR does not publish a problem that may be unfixed" grep -q 'old bug\|unsafe input\|round zero secret' "$T/prbody"
+assert_ok "the PR says how many more there are" grep -q '^- 3 more in the local report' "$T/prbody"
+assert_ok "a note only an earlier round made is not lost" grep -q '^- low c.txt:3: early note (noted in round 0, may be fixed since)' "$T/prbody"
+assert_eq "1" "$(grep -c 'short name' "$T/prbody")" "a note made in two rounds is listed once"
+assert_ok "a credential in a check title does not break the table" grep -q '^| S3 | Rejects a missing .* | SKIP - by hand |$' "$T/prbody"
+assert_contains "notes: 5 small, unproven or older problems are listed in the report" "$(cat "$T/out0")" "land says how many notes are left"
 assert_fail "the PR body leaves out Technical changes" grep -q '^## Technical changes' "$T/prbody"
 assert_fail "land_merge_green: local branch removed" git -C "$C" show-ref --verify -q "refs/heads/$AB"
 grep -q -- "--admin" "$GH_LOG" && bad "land never uses --admin" || ok "land never uses --admin"

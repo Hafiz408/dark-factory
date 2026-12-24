@@ -23,6 +23,9 @@ Write `{RD}/report.md`, plain words first:
 - `## Anything left`: open low findings (the "what to delete" list), assumptions taken,
   failures that were already there before the run, manual checks for the user, technical
   leftovers, and (added after the retro) its plugin proposals from `proposals-new.md`.
+- Everything above `## Technical changes` is also the pull request's text, which may be public: no
+  commands, credentials or local paths there, and an unfixed security problem goes under
+  `## Technical changes` and in the final note, never above.
 - `## Technical changes`: modules touched, new dependencies, schema, config, migrations.
 - Then: outcome per step (PASS, BLOCKED, SKIPPED), findings left with severity, and one
   sentence stating whether the branch is green. No time, agent or token numbers and no `## Evidence`
@@ -98,7 +101,7 @@ In order:
   ("of 500 generated cases"), and problems found that were already there are named.
 - Time from the metrics line, against the estimate. Agents, and
   "agent tokens, excluding this conversation", stay in the report.
-- When land printed a `notes:` line, one line: how many small or older problems are listed in the
+- When land printed a `notes:` line, one line: how many small, unproven or older problems are listed in the
   report, and the most important one in plain words.
 - Any other leftover only when the user must act on it.
 - `Full report: <the report path land printed>`.

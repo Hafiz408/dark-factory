@@ -18,7 +18,7 @@ checked without watching it.
 | "Done" means | what Claude decides | what you approved before it started |
 | Who checks the work | the one who wrote it | a separate checker, with tests the builder never sees |
 | Risky guesses | made for you, mentioned later | asked first: money, access, deleting, odd data, changed behaviour |
-| If a real problem is left | up to you to spot | never merged: it shows you and you decide. Small notes are listed |
+| If a real problem is left | up to you to spot | never merged: it shows you and you decide. Small, unproven or older ones are listed in the report |
 | At the end | changes to review | merged (or left on a branch), re-tested, plain note, undo, evidence in the pull request |
 | Speed | minutes | about 4 to 20 times slower (see Results), and uses more of your plan |
 

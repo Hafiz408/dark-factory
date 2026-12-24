@@ -33,8 +33,8 @@ lines, no YAML, file names, branch names, commands or tool names:
   everything passes I will put it into your folder and test again; you can say `undo`." `pr`: "I will
   open a pull request and leave the merge to you" (without both: as `branch`). `branch`: "I will leave
   it beside your work; nothing is merged." Quote a repo rule that set it in one line. Then always: "If
-  a real problem is left, I do not merge; I show it to you and you decide. Small notes, such as wording,
-  and problems that were there before are listed in the report."
+  a real problem is left, I do not merge; I show it to you and you decide. Small notes, doubts nobody could
+  prove and problems that were there before are listed in the report."
 - **Time**: the estimate, "a rough range, not a promise", and "I stop and ask if it goes past <cap>".
 - Only when it applies, one line each: `Recommend abort: <reason>`; "To test it I will start your app
   with `<start_cmd>`"; a new dependency by name; unmet needs; and, unless `{DF} mode` prints `auto`,
